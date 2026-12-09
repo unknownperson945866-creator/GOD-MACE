@@ -1,0 +1,15 @@
+name: GOD-MACE
+version: 1.0.0
+main: com.alex.godmace.GodMacePlugin
+api-version: '1.21'
+author: ALEX
+description: Custom GOD MACE weapon and ability system.
+commands:
+  godmace:
+    description: Gives the custom GOD MACE.
+    usage: /godmace
+    permission: godmace.admin
+permissions:
+  godmace.admin:
+    description: Allows the player to receive the GOD MACE.
+    default: op
