@@ -1,67 +1,62 @@
-GOD SPEAR MACE - SOURCE FIX / VERIFICATION REPORT
-Date: 2026-12-10
+GOD SPEAR MACE — FINAL BUILD AND INTEGRATION VALIDATION
+Validation date: 2026-12-10
+Repository: unknownperson945866-creator/GOD-MACE
+Branch: full-rebuild
 Target: Paper 1.21.11 / Java 21 / Maven
-GitHub target: unknownperson945866-creator/GOD-MACE, branch full-rebuild
 
 1. PRESERVATION
-- Continued the existing project; no rebuild from scratch.
-- Retained the existing layout, GUI, item identity, aura/cooldown utilities, and resource pack.
-- Updated ability/listener/command/target-protection/pack-loading source and related configuration.
-- No main-branch commit or update was made.
+- Validated the existing source archive; did not regenerate or rewrite Java implementations.
+- All 11 Java source files are present.
+- Existing GUI, commands, configs, abilities, item/protection code and resource-pack source remain included.
+- Added only a GitHub Actions build/verification workflow and this report.
+- No changes were made to main.
 
-2. ORIGINAL ABILITY REQUIREMENTS AND SOURCE CHANGES
+2. LOCAL ENVIRONMENT
+- Java runtime: OpenJDK 21.0.12.1 — available.
+- javac: 21.0.12.1 — available.
+- Maven unavailable locally. `mvn -version` and `mvn clean package` exit 127 with `/bin/sh: 1: mvn: Permission denied`; executable lookup returns none.
+- Paper API is not cached under ~/.m2/repository/io/papermc/paper/paper-api.
+- DNS resolution fails for repo.maven.apache.org and repo.papermc.io.
 
-GOD MACE
-1) Wind Charge: right-click main-hand GOD MACE; real Paper WindCharge entity with player shooter and configured velocity; no cooldown or item consumption.
-2) Healing per Kill: eligible kill while holding GOD MACE heals to maximum health.
-3) Angel Beam: fall >=15 blocks arms it only after landing; next successful GOD MACE attack within configured 100-tick window triggers beam; eligible targets within 7 blocks take configured damage. Not an automatic landing blast.
-4) Thunder Stick: Shift + Left Click main-hand GOD MACE via Paper PlayerArmSwingEvent; lightning visuals (24 default strikes) and configurable damage within 20 blocks; shared target protection; shift-left block damage is cancelled.
-5) Ground Breaker: at least 3 distinct player victims within a configurable 60-tick attack window triggers shockwave damage/knockback; owner excluded; no cooldown (3-tick duplicate activation guard only).
-6) Divine Protection: 4/5/6/7 successful hits grant Strength II/III/IV/V; Speed and Regeneration scale progressively; chain resets after configured 50 ticks without a hit. The source never calls removePotionEffect and does not overwrite effects it does not own; plugin effects expire naturally, and an external refresh whose duration no longer matches the plugin grant causes ownership tracking to be dropped.
-7) Beyond: Shift + Right Click GOD MACE; costs 10 health (5 hearts), 300-second cooldown, 60-second duration, 20-block eligible-enemy radius, 2 Iron Golem guards per eligible enemy player. Guards carry owner PDC, retarget only eligible targets, and are cleaned up on expiry, owner quit and plugin disable.
+3. REMOTE BUILD ATTEMPT (GITHUB ACTIONS)
+- Added .github/workflows/build.yml to full-rebuild using Temurin Java 21 and Maven 3.9+.
+- Run 48606869665 executed on Ubuntu 26.04.
+- Environment setup passed: Maven 3.9.15 and Temurin Java 21.0.13.1 installed.
+- `mvn -B -ntp clean package` FAILED before Java compilation began.
+- Exact blocker: Maven Central returned HTTP 429 Too Many Requests resolving org.apache.maven.plugins:maven-clean-plugin:3.2.0 POM.
+- No Java compiler diagnostics were produced; Paper API symbols were not compiled; no plugin JAR was produced.
+- JAR verification and artifact upload steps were skipped.
+- Run: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48606869665
 
-GOD SPEAR
-8) Lunge: main-hand left-click; power/range increase with spear kill progression to level 10; velocity works in air and near blocks. Kills from the active thrown spear also advance progression.
-9) Thunder Dash / Double Lunge: two consecutive GOD SPEAR left-clicks within configurable 12-tick combo window trigger two movement impulses; configured 3-second cooldown; not Shift + Right Click.
-10) Spear Throw: hold/release right-click via Paper PlayerStopUsingItemEvent. Moving entity is an Item carrying the actual tagged Material.NETHERITE_SPEAR ItemStack, not an ItemDisplay or Trident. Each eligible target is hit once along the first 10-block forward line; item travels to configured max distance (28 default) then returns. Player/mob/hopper pickup blocked. Exact stack recovers on return, quit, death, world change and plugin disable; overflow drops safely.
-   Limitation: custom Loyalty-style travel moves a Paper Item entity carrying the native Netherite Spear stack; it is not a dedicated vanilla spear-projectile entity. Live validation remains required.
-11) Shadow: Shift + Right Click; 12-block radius, 19 seconds, 30-second cooldown, 12 health cost (6 hearts), Blindness/Nausea. Only air cells become Sculk; overlapping casts lease cells and restore after the final lease. Chunk plugin tickets hold chunks. Break/place changes mark cells modified; restoration occurs only if still plugin-owned Sculk. Health check prevents fatal payment.
+4. RETRY PREPARATION
+- Updated workflow to mirror Maven Central through https://maven-central.storage-download.googleapis.com/maven2/
+- Retry workflow commit: 71363862cd168f668e2523619542dfd96e52cac2.
+- No second Actions run was visible at report time; the alternate-mirror retry is not verified.
 
-3. CROSS-CUTTING SOURCE CHANGES
-- Shared TargetProtection handles configured player/mob/animal/monster/armor-stand categories, whitelist/blacklist, owner, scoreboard teams, named teams, invulnerable players, tamed pets and the caster's own guards.
-- Duplicate prevention expanded for cursor placement, shift-click, number-key/hotbar and offhand swaps, drag, creative clone, double-click collect-to-cursor, player pickup, middle-click entity pick, hopper pickup/transfer and crafting.
-- `/goditem give <player> <mace|spear>` creates the selected tagged item, checks inventory/offhand for an existing copy, delivers it, handles overflow and tab-completes online players/weapon types.
-- `/goditem pack reload` reloads both ability YAML files.
-- Embedded resource pack `src/main/resources/resources-pack.zip` is extracted safely to plugin data before PackServer generates/hosts the pack.
+5. SOURCE / DESCRIPTOR / RESOURCE VALIDATION
+- Source archive ZIP integrity passed; 82 entries.
+- All 11 Java source files are present.
+- POM is valid XML; declares io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT with provided scope and Java release 21.
+- plugin.yml parsed as YAML; declares main class com.alex.godspearmace.GodSpearMacePlugin and command goditem.
+- Six YAML files parsed successfully: plugin.yml, config.yml, mace.yml, spear.yml, messages.yml, gui.yml.
+- Embedded resource pack has 8 entries; ZIP integrity passed.
+- All embedded resource-pack JSON and pack.mcmeta parsed successfully.
+- Required embedded entries include pack.mcmeta and GOD SPEAR/GOD MACE item definitions.
+- Embedded resource-pack SHA-1: c754e33e42e19f64b5e8ea08abb8768f0ddbc2c7.
 
-4. PAPER API DOCUMENTATION CHECKS
-- Paper 1.21.11 Javadocs document PlayerArmSwingEvent#getHand, PlayerStopUsingItemEvent#getItem, Item pickup controls/unlimited lifetime, and World plugin chunk-ticket methods.
-- Paper 1.21.11 item registry includes minecraft:netherite_spear; source creates Material.NETHERITE_SPEAR. No Trident class/material is used.
-- API documentation checks do not equal a complete compile or gameplay test.
+6. JAR / TEST STATUS
+- Final plugin JAR: NOT GENERATED.
+- JAR integrity / compiled class presence: NOT VERIFIED because no JAR exists.
+- Maven unit tests: NOT RUN; dependency/plugin resolution failed before compilation.
+- Paper 1.21.11 live server tests: NOT RUN.
+- No gameplay validation is claimed.
 
-5. SOURCE-LEVEL VALIDATION
-- 12 source-level assertions passed for ability triggers, item identity, spear return, Shadow leases, command and inventory protections.
-- javac 21.0.12.1 parsing reported unresolved Bukkit/Paper symbols because Paper API is absent; no Java syntax-pattern diagnostics were found. This is NOT a successful compile.
-- All 6 YAML files parsed; all 4 resource-pack JSON files parsed.
-- Resource-pack ZIP: 8 entries; ZIP integrity passed.
-- Resource-pack SHA-1: c754e33e42e19f64b5e8ea08abb8768f0ddbc2c7 (matches RESOURCE-PACK-SHA1.txt).
-- Full source archive recreated and passes unzip -t.
-
-6. BUILD BLOCKER
-- OpenJDK 21.0.12.1 and javac 21.0.12.1 available.
-- Maven is not installed. `mvn clean package` was attempted and exited 127: `mvn: command not found`.
-- DNS lookups for repo.maven.apache.org and repo.papermc.io returned no addresses.
-- No Paper API jar is cached in ~/.m2/repository/io/papermc/paper/paper-api.
-- Plugin JAR: NOT GENERATED.
-- Paper 1.21.11 startup/integration/gameplay tests: NOT RUN.
-
-7. REQUIRED NEXT VALIDATION
-- Run `mvn clean package` where Maven and Paper repository DNS are available; fix any actual classpath/API errors.
-- Test all input combos and Angel Beam fall/land/attack on a live server.
-- Test spear collision, 10-block line, return, full inventory, disconnect/death/world change and shutdown.
-- Test Divine Protection alongside vanilla/beacon/potion/third-party effects.
-- Test overlapping Shadow casts, edits, explosions, chunk unload/reload and disable.
-- Test guard AI/cleanup and duplicate-prevention paths on a live Paper server.
+7. REQUIRED NEXT STEPS
+- Complete `mvn clean package` after alternate Central mirror resolves dependencies.
+- Fix any actual Java/Paper API compile errors from that run.
+- Verify plugin.yml, compiled classes, JAR integrity and embedded resource pack.
+- Run unit tests and live Paper 1.21.11 tests for all 11 abilities, spear return/recovery, inventory duplication, potion coexistence, Shadow restoration and guard cleanup.
+- Upload verified JAR as a GitHub Actions artifact and update this report with exact run/artifact identifiers.
 
 FINAL STATUS
-Source-level fixes applied across the 11 abilities and audited cross-cutting systems. Native Netherite Spear identity retained; no Trident substitution. Resource-pack ZIP verified. Java 21 verified. Maven build/JAR generation blocked by missing Maven and unavailable dependency DNS. No successful compilation or gameplay testing is claimed.
+The existing project is preserved and packaged for external building. Descriptor/config/resource-pack checks pass. Java 21 and Maven 3.9.15 were available in the remote runner, but the first real Maven build failed before compilation because Maven Central returned HTTP 429 while resolving the clean plugin. An alternate Central mirror has been committed to full-rebuild but is not yet verified. No plugin JAR, successful compile, automated test result, or live gameplay test is claimed.
