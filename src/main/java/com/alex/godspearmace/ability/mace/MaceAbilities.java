@@ -11,19 +11,108 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import java.util.*;
+import java.io.File;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.scheduler.BukkitTask;
 
 public final class MaceAbilities {
     private final GodSpearMacePlugin plugin;
     private final Map<UUID, LinkedHashMap<UUID, Long>> hitWindows = new HashMap<>();
     private final Map<UUID, Integer> chains = new HashMap<>();
     private final Map<UUID, Long> lastHit = new HashMap<>();
+    private final Map<UUID, Integer> angelKillProgress = new HashMap<>();
+    private final Set<UUID> angelActive = new HashSet<>();
+    private final Set<UUID> lowHealthTriggered = new HashSet<>();
+    private final Map<UUID, BukkitTask> angelTasks = new HashMap<>();
     private final Set<UUID> groundBreakerLock = new HashSet<>();
     private final Set<UUID> internalDamage = new HashSet<>();
     private final Map<UUID, List<UUID>> guards = new HashMap<>();
     private final Map<UUID, Map<PotionEffectType, Integer>> grantedAmplifiers = new HashMap<>();
     private final Map<UUID, Map<PotionEffectType, Long>> effectExpiries = new HashMap<>();
 
-    public MaceAbilities(GodSpearMacePlugin plugin) { this.plugin = plugin; }
+    public MaceAbilities(GodSpearMacePlugin plugin) { this.plugin = plugin; loadAngelProgress(); }
+
+    private File angelProgressFile() { return new File(plugin.getDataFolder(), "angel-aura-progress.yml"); }
+    private void loadAngelProgress() {
+        YamlConfiguration data = YamlConfiguration.loadConfiguration(angelProgressFile());
+        for (String key : data.getKeys(false)) try { angelKillProgress.put(UUID.fromString(key), Math.max(0, data.getInt(key))); } catch (IllegalArgumentException ignored) { }
+    }
+    private void saveAngelProgress() {
+        YamlConfiguration data = new YamlConfiguration();
+        angelKillProgress.forEach((id, count) -> data.set(id.toString(), count));
+        try { data.save(angelProgressFile()); } catch (Exception ex) { plugin.getLogger().warning("Could not save Angel Aura progression: " + ex.getMessage()); }
+    }
+    public int angelKillProgress(Player player) { return angelKillProgress.getOrDefault(player.getUniqueId(), 0); }
+    private boolean holdsMace(Player player) {
+        return plugin.getWeapons().isMace(player.getInventory().getItemInMainHand()) || plugin.getWeapons().isMace(player.getInventory().getItemInOffHand());
+    }
+    public void checkAngelAura(Player player) {
+        if (!plugin.maceEnabled("angel-aura") || !holdsMace(player) || !player.isOnline() || player.isDead()) return;
+        UUID id = player.getUniqueId();
+        double threshold = Math.max(1.0, plugin.getConfig().getDouble("mace.angel-aura.low-health-threshold", 6.0));
+        if (player.getHealth() > threshold + 1.0) lowHealthTriggered.remove(id);
+        if (player.getHealth() <= threshold && !lowHealthTriggered.contains(id) && tryActivateAngelAura(player, "LOW HEALTH")) lowHealthTriggered.add(id);
+        int required = Math.max(1, plugin.getConfig().getInt("mace.angel-aura.required-player-kills", 5));
+        if (angelKillProgress(player) >= required) tryActivateAngelAura(player, "PLAYER KILL MILESTONE");
+    }
+    public void onEligiblePlayerKill(Player killer) {
+        if (!plugin.maceEnabled("angel-aura") || !holdsMace(killer)) return;
+        UUID id = killer.getUniqueId();
+        angelKillProgress.merge(id, 1, Integer::sum);
+        saveAngelProgress();
+        killer.sendMessage("§6Angel Aura progression: §f" + angelKillProgress(killer) + "/" +
+                Math.max(1, plugin.getConfig().getInt("mace.angel-aura.required-player-kills", 5)));
+        checkAngelAura(killer);
+    }
+    private boolean tryActivateAngelAura(Player player, String reason) {
+        UUID id = player.getUniqueId();
+        if (angelActive.contains(id) || !plugin.getCooldowns().ready(id, "mace_angel_aura")) return false;
+        int durationSeconds = Math.max(1, plugin.getConfig().getInt("mace.angel-aura.duration-seconds", 10));
+        int durationTicks = durationSeconds * 20;
+        int level = Math.max(1, Math.min(10, plugin.getConfig().getInt("mace.angel-aura.effect-level", 5)));
+        Map<PotionEffectType, String> effects = new LinkedHashMap<>();
+        effects.put(PotionEffectType.STRENGTH, "strength");
+        effects.put(PotionEffectType.SPEED, "speed");
+        effects.put(PotionEffectType.JUMP_BOOST, "jump-boost");
+        effects.put(PotionEffectType.REGENERATION, "regeneration");
+        effects.put(PotionEffectType.RESISTANCE, "resistance");
+        for (var entry : effects.entrySet()) {
+            PotionEffectType type = entry.getKey();
+            if (!plugin.getConfig().getBoolean("mace.angel-aura.effects." + entry.getValue(), true)) continue;
+            if (player.getPotionEffect(type) != null) continue;
+            int effectLevel = Math.max(1, Math.min(10, plugin.getConfig().getInt("mace.angel-aura.effect-levels." + entry.getValue(), level)));
+            int effectDuration = Math.max(1, plugin.getConfig().getInt("mace.angel-aura.effect-duration-seconds." + entry.getValue(), durationSeconds)) * 20;
+            player.addPotionEffect(new PotionEffect(type, effectDuration, effectLevel - 1, true, false, true), true);
+        }
+        double heal = Math.max(0, plugin.getConfig().getDouble("mace.angel-aura.healing-burst", 8.0));
+        double maxHealth = Objects.requireNonNull(player.getAttribute(Attribute.MAX_HEALTH)).getValue();
+        player.setHealth(Math.min(maxHealth, player.getHealth() + heal));
+        plugin.getCooldowns().set(id, "mace_angel_aura", Math.max(0, plugin.getConfig().getLong("mace.angel-aura.cooldown-seconds", 180)));
+        angelKillProgress.put(id, 0);
+        saveAngelProgress();
+        angelActive.add(id);
+        player.sendMessage("§6✦ ANGEL AURA ACTIVATED §f(" + reason + ")");
+        player.getWorld().playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE,
+                (float) plugin.getConfig().getDouble("mace.angel-aura.sound-volume", 1.0),
+                (float) plugin.getConfig().getDouble("mace.angel-aura.sound-pitch", 1.2));
+        BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            if (!player.isOnline() || player.isDead() || !angelActive.contains(id)) { stopAngelAura(id); return; }
+            Location center = player.getLocation().add(0, 1.0, 0);
+            World world = player.getWorld();
+            world.spawnParticle(Particle.END_ROD, center, 8, .55, .75, .55, .015);
+            world.spawnParticle(Particle.FIREWORK, center, 5, .4, .6, .4, .01);
+            world.spawnParticle(Particle.WAX_ON, center, 8, .7, .85, .7, .01);
+        }, 1L, Math.max(2, plugin.getConfig().getLong("mace.angel-aura.particle-period-ticks", 5)));
+        angelTasks.put(id, task);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> stopAngelAura(id), durationTicks);
+        return true;
+    }
+    private void stopAngelAura(UUID id) {
+        BukkitTask task = angelTasks.remove(id);
+        if (task != null) task.cancel();
+        angelActive.remove(id);
+    }
+
 
     public void windCharge(Player player) {
         if (!plugin.maceEnabled("wind-charge")) return;
@@ -45,16 +134,6 @@ public final class MaceAbilities {
         player.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, player.getLocation(), 90, radius / 2, 1.5, radius / 2, .08);
     }
 
-    public void angelBeam(Player player) {
-        if (!plugin.maceEnabled("angel-beam")) return;
-        double radius = plugin.getConfig().getDouble("mace.angel-beam-radius", 7);
-        double damage = plugin.getConfig().getDouble("mace.angel-beam-damage", 8);
-        for (LivingEntity target : plugin.getProtection().nearby(player, radius)) {
-            abilityDamage(player, target, damage);
-            target.getWorld().spawnParticle(Particle.END_ROD, target.getLocation().add(0, 1, 0), 20, .5, .8, .5, .04);
-        }
-        player.getWorld().playSound(player.getLocation(), Sound.ITEM_MACE_SMASH_AIR, 1, 1.2f);
-    }
 
     public void onSuccessfulHit(Player player, EntityDamageByEntityEvent event) {
         if (!plugin.getWeapons().isMace(player.getInventory().getItemInMainHand()) || !plugin.getProtection().canTarget(player, event.getEntity())) return;
@@ -183,12 +262,14 @@ public final class MaceAbilities {
     }
     public void cleanupOwner(UUID owner) {
         hitWindows.remove(owner); chains.remove(owner); lastHit.remove(owner); groundBreakerLock.remove(owner); internalDamage.remove(owner);
+        stopAngelAura(owner); lowHealthTriggered.remove(owner);
         grantedAmplifiers.remove(owner); effectExpiries.remove(owner);
         removeGuards(owner);
     }
     public void cleanup() {
         for (UUID owner : new HashSet<>(guards.keySet())) removeGuards(owner);
         for (Player player : Bukkit.getOnlinePlayers()) cleanupOwner(player.getUniqueId());
-        hitWindows.clear(); chains.clear(); lastHit.clear(); groundBreakerLock.clear(); internalDamage.clear(); grantedAmplifiers.clear(); effectExpiries.clear();
+        for (UUID id : new HashSet<>(angelTasks.keySet())) stopAngelAura(id);
+        hitWindows.clear(); chains.clear(); lastHit.clear(); groundBreakerLock.clear(); internalDamage.clear(); grantedAmplifiers.clear(); effectExpiries.clear(); angelKillProgress.clear(); angelActive.clear(); lowHealthTriggered.clear();
     }
 }
