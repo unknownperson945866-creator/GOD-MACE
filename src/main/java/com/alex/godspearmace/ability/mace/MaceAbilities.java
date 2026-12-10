@@ -123,17 +123,32 @@ public final class MaceAbilities {
 
     public void thunderStick(Player player) {
         if (!plugin.maceEnabled("thunder-stick")) return;
-        double radius = plugin.getConfig().getDouble("mace.thunder-stick-radius", 20);
-        double damage = plugin.getConfig().getDouble("mace.thunder-stick-damage", 8);
+        UUID owner = player.getUniqueId();
+        if (!plugin.getCooldowns().ready(owner, "mace_thunder_stick")) return;
+        double radius = Math.max(0, plugin.getConfig().getDouble("mace.thunder-stick-radius", 20));
+        double damage = Math.max(0, plugin.getConfig().getDouble("mace.thunder-stick-damage", 8));
+        long cooldown = Math.max(0, plugin.getConfig().getLong("mace.thunder-stick-cooldown-seconds", 20));
+        plugin.getCooldowns().set(owner, "mace_thunder_stick", cooldown);
         Random random = new Random();
-        for (int i = 0; i < plugin.getConfig().getInt("mace.thunder-stick-strikes", 24); i++) {
+        for (int i = 0; i < Math.max(0, plugin.getConfig().getInt("mace.thunder-stick-strikes", 24)); i++) {
             double angle = random.nextDouble() * Math.PI * 2, distance = Math.sqrt(random.nextDouble()) * radius;
             player.getWorld().strikeLightningEffect(player.getLocation().clone().add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance));
         }
-        for (LivingEntity target : plugin.getProtection().nearby(player, radius)) abilityDamage(player, target, damage);
+        Set<String> categories = new HashSet<>(plugin.getConfig().getStringList("mace.thunder-stick-target-categories"));
+        for (LivingEntity target : plugin.getProtection().nearby(player, radius)) {
+            if (target == player || !allowedThunderCategory(target, categories)) continue;
+            abilityDamage(player, target, damage);
+        }
         player.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, player.getLocation(), 90, radius / 2, 1.5, radius / 2, .08);
     }
 
+    private boolean allowedThunderCategory(LivingEntity target, Set<String> categories) {
+        if (categories.isEmpty()) return true;
+        if (target instanceof Player) return categories.contains("players");
+        if (target instanceof Monster) return categories.contains("monsters") || categories.contains("mobs");
+        if (target instanceof Animals) return categories.contains("animals");
+        return categories.contains("mobs");
+    }
 
     public void onSuccessfulHit(Player player, EntityDamageByEntityEvent event) {
         if (!plugin.getWeapons().isMace(player.getInventory().getItemInMainHand()) || !plugin.getProtection().canTarget(player, event.getEntity())) return;
