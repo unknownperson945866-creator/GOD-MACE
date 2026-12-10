@@ -25,7 +25,7 @@ Paper 1.21.11 plugin targeting Java 21.
 Inventory protection covers click/shift-click, cursor, hotbar/offhand swaps, drag, creative clone, double-click collection, player pickup, middle-click entity pick, hopper pickup/transfer and crafting. The `/goditem give <player> <mace|spear>` command is implemented.
 
 ## Resource pack
-The source assets are in `src/main/resources/resources-pack/`; the build regenerates the embedded ZIP from those files. Item definitions use the 1.21.11 item-model component paths `godspearmace:god_mace` and `godspearmace:god_spear`, with model and PNG references validated in CI.
+The source assets are in `src/main/resources/resources-pack/`; the build regenerates a reproducible embedded ZIP from those files. Item definitions use the 1.21.11 item-model component paths `godspearmace:god_mace` and `godspearmace:god_spear`, with model and PNG references validated in CI.
 
 The plugin generates and serves `/pack.zip` on the configured HTTP port (default 8765). Set `resource-pack.public-url` in `config.yml` to a publicly reachable HTTP(S) URL that points to that endpoint. The default is blank, so the plugin cannot send the pack to clients until a public URL is configured. The plugin calculates the SHA-1 from the generated ZIP and sends it with the resource-pack request.
 
