@@ -37,7 +37,7 @@ public final class MaceAbilities {
         double radius = plugin.getConfig().getDouble("mace.thunder-stick-radius", 20);
         double damage = plugin.getConfig().getDouble("mace.thunder-stick-damage", 8);
         Random random = new Random();
-        for (int i = 0; i < 24; i++) {
+        for (int i = 0; i < plugin.getConfig().getInt("mace.thunder-stick-strikes", 24); i++) {
             double angle = random.nextDouble() * Math.PI * 2, distance = Math.sqrt(random.nextDouble()) * radius;
             player.getWorld().strikeLightningEffect(player.getLocation().clone().add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance));
         }
@@ -68,7 +68,7 @@ public final class MaceAbilities {
 
         if (event.getEntity() instanceof Player victim) {
             LinkedHashMap<UUID, Long> hits = hitWindows.computeIfAbsent(id, key -> new LinkedHashMap<>());
-            hits.entrySet().removeIf(entry -> now - entry.getValue() > plugin.getConfig().getLong("mace.ground-breaker-window-ticks", 40) * 50L);
+            hits.entrySet().removeIf(entry -> now - entry.getValue() > plugin.getConfig().getLong("mace.ground-breaker-hit-window-ticks", 60) * 50L);
             hits.put(victim.getUniqueId(), now);
             if (hits.size() >= plugin.getConfig().getInt("mace.ground-breaker-distinct-players", 3) && groundBreakerLock.add(id)) {
                 hits.clear();
@@ -90,13 +90,12 @@ public final class MaceAbilities {
         Map<PotionEffectType, Integer> applied = grantedAmplifiers.computeIfAbsent(id, key -> new HashMap<>());
         PotionEffect current = player.getPotionEffect(type);
         Integer ownedAmplifier = applied.get(type);
-        // Never replace a potion effect that this plugin did not create.
         if (current != null && (ownedAmplifier == null || current.getAmplifier() != ownedAmplifier)) return;
         if (current != null && current.getAmplifier() > amplifier) return;
         if (current != null) {
             long expectedExpiry = effectExpiries.getOrDefault(id, Map.of()).getOrDefault(type, 0L);
             long expectedRemaining = Math.max(0L, (expectedExpiry - System.currentTimeMillis()) / 50L);
-            if (current.getDuration() > expectedRemaining + 5L) return; // another plugin refreshed it
+            if (current.getDuration() > expectedRemaining + 5L) return;
         }
         applied.put(type, amplifier);
         long expiry = System.currentTimeMillis() + duration * 50L;
@@ -111,7 +110,6 @@ public final class MaceAbilities {
         Map<PotionEffectType, Long> expiries = effectExpiries.get(id);
         if (applied == null || expiries == null || !Objects.equals(applied.get(type), expectedAmplifier)
                 || !Objects.equals(expiries.get(type), expectedExpiry)) return;
-        // The potion expires naturally. Do not remove it: another plugin/player may have refreshed it.
         applied.remove(type);
         expiries.remove(type);
     }
