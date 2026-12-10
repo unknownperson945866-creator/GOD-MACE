@@ -23,6 +23,7 @@ public final class MaceAbilities {
     private final Map<UUID, Integer> angelKillProgress = new HashMap<>();
     private final Set<UUID> angelActive = new HashSet<>();
     private final Set<UUID> lowHealthTriggered = new HashSet<>();
+    private final Set<UUID> thunderTriggerLock = new HashSet<>();
     private final Map<UUID, BukkitTask> angelTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> angelExpiryTasks = new HashMap<>();
     private final Set<UUID> groundBreakerLock = new HashSet<>();
@@ -129,7 +130,8 @@ public final class MaceAbilities {
     public void thunderStick(Player player) {
         if (!plugin.maceEnabled("thunder-stick") || !plugin.getConfig().getBoolean("mace.thunder-stick-enabled", true)) return;
         UUID owner = player.getUniqueId();
-        if (!plugin.getCooldowns().ready(owner, "mace_thunder_stick")) return;
+        if (!plugin.getCooldowns().ready(owner, "mace_thunder_stick") || !thunderTriggerLock.add(owner)) return;
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> thunderTriggerLock.remove(owner), 1L);
         double radius = Math.max(0, plugin.getConfig().getDouble("mace.thunder-stick-radius", 20));
         double damage = Math.max(0, plugin.getConfig().getDouble("mace.thunder-stick-damage", 8));
         long cooldown = Math.max(0, plugin.getConfig().getLong("mace.thunder-stick-cooldown-seconds", 20));
@@ -281,7 +283,7 @@ public final class MaceAbilities {
         if (list != null) for (UUID uid : list) { Entity entity = Bukkit.getEntity(uid); if (entity != null) entity.remove(); }
     }
     public void cleanupOwner(UUID owner) {
-        hitWindows.remove(owner); chains.remove(owner); lastHit.remove(owner); groundBreakerLock.remove(owner); internalDamage.remove(owner);
+        hitWindows.remove(owner); chains.remove(owner); lastHit.remove(owner); groundBreakerLock.remove(owner); internalDamage.remove(owner); thunderTriggerLock.remove(owner);
         stopAngelAura(owner); lowHealthTriggered.remove(owner);
         grantedAmplifiers.remove(owner); effectExpiries.remove(owner);
         removeGuards(owner);
@@ -290,6 +292,6 @@ public final class MaceAbilities {
         for (UUID owner : new HashSet<>(guards.keySet())) removeGuards(owner);
         for (Player player : Bukkit.getOnlinePlayers()) cleanupOwner(player.getUniqueId());
         for (UUID id : new HashSet<>(angelTasks.keySet())) stopAngelAura(id);
-        hitWindows.clear(); chains.clear(); lastHit.clear(); groundBreakerLock.clear(); internalDamage.clear(); grantedAmplifiers.clear(); effectExpiries.clear(); angelKillProgress.clear(); angelActive.clear(); lowHealthTriggered.clear();
+        hitWindows.clear(); chains.clear(); lastHit.clear(); groundBreakerLock.clear(); internalDamage.clear(); thunderTriggerLock.clear(); grantedAmplifiers.clear(); effectExpiries.clear(); angelKillProgress.clear(); angelActive.clear(); lowHealthTriggered.clear();
     }
 }
