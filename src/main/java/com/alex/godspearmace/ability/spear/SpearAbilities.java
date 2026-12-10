@@ -168,7 +168,7 @@ public final class SpearAbilities {
             if ((Math.abs(x) <= corridor && Math.abs(z) > corridor) ||
                     (Math.abs(z) <= corridor && Math.abs(x) > corridor)) continue;
             int groundY = Integer.MIN_VALUE;
-            for (int offset = 1; offset <= depth; offset++) {
+            for (int offset = -1; offset <= depth; offset++) {
                 int y = center.getBlockY() - offset;
                 Block candidateGround = center.getWorld().getBlockAt(center.getBlockX() + x, y, center.getBlockZ() + z);
                 if (candidateGround.getType().isSolid() && !candidateGround.isLiquid()) { groundY = y; break; }
