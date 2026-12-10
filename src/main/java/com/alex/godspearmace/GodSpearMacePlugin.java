@@ -1,0 +1,33 @@
+package com.alex.godspearmace;
+
+import com.alex.godspearmace.ability.mace.MaceAbilities;
+import com.alex.godspearmace.ability.spear.SpearAbilities;
+import com.alex.godspearmace.command.GodItemCommand;
+import com.alex.godspearmace.gui.WeaponGui;
+import com.alex.godspearmace.item.WeaponItems;
+import com.alex.godspearmace.listener.WeaponListener;
+import com.alex.godspearmace.particle.AuraManager;
+import com.alex.godspearmace.protection.TargetProtection;
+import com.alex.godspearmace.resourcepack.PackServer;
+import com.alex.godspearmace.util.Cooldowns;
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.configuration.file.FileConfiguration;
+import java.io.File;
+
+public final class GodSpearMacePlugin extends JavaPlugin {
+ private WeaponItems weapons; private TargetProtection protection; private Cooldowns cooldowns; private AuraManager auraManager; private MaceAbilities maceAbilities; private SpearAbilities spearAbilities; private WeaponGui gui; private PackServer packServer; private FileConfiguration maceConfig,spearConfig;
+ @Override public void onEnable(){saveDefaultConfig();for(String f:new String[]{"messages.yml","mace.yml","spear.yml","gui.yml"})saveResource(f,false);loadAbilityConfigs();weapons=new WeaponItems(this);protection=new TargetProtection(this);cooldowns=new Cooldowns();auraManager=new AuraManager(this);maceAbilities=new MaceAbilities(this);spearAbilities=new SpearAbilities(this);gui=new WeaponGui(this);packServer=new PackServer(this);
+  Bukkit.getPluginManager().registerEvents(new WeaponListener(this),this);Bukkit.getPluginManager().registerEvents(gui,this);GodItemCommand cmd=new GodItemCommand(this);getCommand("goditem").setExecutor(cmd);getCommand("goditem").setTabCompleter(cmd);
+  if(getConfig().getBoolean("resource-pack.enabled",true)){copyPackResources();try{packServer.generate();}catch(Exception ex){getLogger().warning("Resource pack generation: "+ex.getMessage());}}
+  getServer().getScheduler().runTaskTimer(this,()->{for(var p:Bukkit.getOnlinePlayers()){if(!p.isDead()&&(weapons.isGodWeapon(p.getInventory().getItemInMainHand())||weapons.isGodWeapon(p.getInventory().getItemInOffHand()))){if(getConfig().getBoolean("general.saturation",true)){p.setFoodLevel(20);p.setSaturation(20);}auraManager.start(p);}else auraManager.stop(p.getUniqueId());}},20L,20L);
+  getLogger().info("GOD SPEAR MACE enabled. Native Paper 1.21.11 NETHERITE_SPEAR material is in use.");
+ }
+ public void loadAbilityConfigs(){maceConfig=YamlConfiguration.loadConfiguration(new File(getDataFolder(),"mace.yml"));spearConfig=YamlConfiguration.loadConfiguration(new File(getDataFolder(),"spear.yml"));}
+ public boolean maceEnabled(String key){return maceConfig==null||maceConfig.getBoolean("abilities."+key,true);}
+ public boolean spearEnabled(String key){return spearConfig==null||spearConfig.getBoolean("abilities."+key,true);}
+ public void copyPackResources(){String[] files={"pack.mcmeta","assets/godspearmace/items/god_mace.json","assets/godspearmace/items/god_spear.json","assets/godspearmace/models/item/god_mace.json","assets/godspearmace/models/item/god_spear.json","assets/godspearmace/textures/item/god_mace.png","assets/godspearmace/textures/item/god_spear.png","README.md"};for(String f:files)saveResource("resources-pack/"+f,false);}
+ @Override public void onDisable(){if(spearAbilities!=null){spearAbilities.save();spearAbilities.cleanup();}if(auraManager!=null)auraManager.stopAll();if(maceAbilities!=null)maceAbilities.cleanup();if(packServer!=null)packServer.close();}
+ public WeaponItems getWeapons(){return weapons;} public TargetProtection getProtection(){return protection;} public Cooldowns getCooldowns(){return cooldowns;} public AuraManager getAuraManager(){return auraManager;} public MaceAbilities getMaceAbilities(){return maceAbilities;} public SpearAbilities getSpearAbilities(){return spearAbilities;} public WeaponGui getGui(){return gui;} public PackServer getPackServer(){return packServer;}
+}
