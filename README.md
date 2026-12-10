@@ -6,33 +6,38 @@ Paper 1.21.11 plugin targeting Java 21.
 - **GOD MACE** — tagged native Mace item.
 - **GOD SPEAR** — tagged native `Material.NETHERITE_SPEAR`. It is not a Trident.
 
-## Ability implementation
+## GOD MACE abilities
+- Wind Charge — right-click.
+- Healing per Kill.
+- Angel Aura — automatically activates at or below the configured health threshold, or after the configured number of eligible player kills. Either trigger is sufficient. Default duration is 10 seconds; Strength, Speed, Jump Boost, Regeneration and Resistance are Level V when those effects are not already active. Existing potion effects are deliberately left untouched. A configurable healing burst and cooldown are applied.
+- Thunder Stick — automatically triggers from a successful GOD MACE hit whose final damage meets the configured threshold. It uses the existing target-protection rules and a configurable cooldown, radius, damage and target categories.
+- Ground Breaker.
+- Divine Protection.
+- Beyond.
 
-The source contains all seven GOD MACE and four GOD SPEAR abilities. Left-click abilities use Paper's main-hand arm-swing event. Angel Beam is armed after a fall of at least 15 blocks and landing, then fires on the next successful GOD MACE attack within its configured window.
+## GOD SPEAR abilities
+- Lunge.
+- Thunder Dash.
+- Spear Throw — carries the actual GOD SPEAR ItemStack in a moving Item entity, hits eligible targets once along the configured flight line, travels to its configured maximum distance and returns. This is custom Loyalty-style item motion, not an ItemDisplay or Trident projectile.
+- Shadow — Shift + Right Click. Temporary Sculk is placed only in verified ground-level air cells, away from entity bounding boxes, with radial escape corridors left open. Only plugin-owned cells are restored, and overlapping casts share restoration leases.
 
-Spear Throw carries the actual GOD SPEAR ItemStack in a moving Item entity, hits eligible targets once along the first 10 blocks, travels to configured maximum distance and returns. This is custom Loyalty-style item motion, not an ItemDisplay or Trident projectile.
-
+## Protection and commands
 Inventory protection covers click/shift-click, cursor, hotbar/offhand swaps, drag, creative clone, double-click collection, player pickup, middle-click entity pick, hopper pickup/transfer and crafting. The `/goditem give <player> <mace|spear>` command is implemented.
 
-The embedded resource pack is `src/main/resources/resources-pack.zip`; the plugin extracts it safely before generating/hosting the server pack.
+## Resource pack
+The source assets are in `src/main/resources/resources-pack/`; the build regenerates the embedded ZIP from those files. Item definitions use the 1.21.11 item-model component paths `godspearmace:god_mace` and `godspearmace:god_spear`, with model and PNG references validated in CI.
 
-See [BUILD-REPORT.txt](BUILD-REPORT.txt) for the detailed ability values, source-level verification and remaining tests.
-
-## Commands
-- `/goditem` — open the weapon selector.
-- `/goditem give <player> <mace|spear>` — give a unique weapon to an online player.
-- `/goditem pack status|generate|reload` — resource-pack tools.
+The plugin generates and serves `/pack.zip` on the configured HTTP port (default 8765). Set `resource-pack.public-url` in `config.yml` to a publicly reachable HTTP(S) URL that points to that endpoint. The default is blank, so the plugin cannot send the pack to clients until a public URL is configured. The plugin calculates the SHA-1 from the generated ZIP and sends it with the resource-pack request.
 
 ## Build
-
-Requires JDK 21, Maven and access to the Paper Maven repository:
+Requires JDK 21, Maven 3.9+ and access to the Paper Maven repository:
 
 ```bash
-mvn clean package
+mvn -B -ntp clean package
 ```
 
 Output: `target/god-spear-mace-1.0.0.jar`.
 
-**Current environment status:** Java 21 is available, but Maven is not installed and DNS to Maven Central/Paper's repository is blocked. `mvn clean package` cannot run here; no plugin JAR has been generated. No Paper server gameplay testing has been performed.
+See [BUILD-REPORT.txt](BUILD-REPORT.txt) for verified build results and remaining test limitations.
 
 All source changes are on `full-rebuild`. Do not push to, merge into or modify `main`.
