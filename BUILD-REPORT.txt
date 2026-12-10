@@ -1,0 +1,67 @@
+GOD SPEAR MACE - SOURCE FIX / VERIFICATION REPORT
+Date: 2026-12-10
+Target: Paper 1.21.11 / Java 21 / Maven
+GitHub target: unknownperson945866-creator/GOD-MACE, branch full-rebuild
+
+1. PRESERVATION
+- Continued the existing project; no rebuild from scratch.
+- Retained the existing layout, GUI, item identity, aura/cooldown utilities, and resource pack.
+- Updated ability/listener/command/target-protection/pack-loading source and related configuration.
+- No main-branch commit or update was made.
+
+2. ORIGINAL ABILITY REQUIREMENTS AND SOURCE CHANGES
+
+GOD MACE
+1) Wind Charge: right-click main-hand GOD MACE; real Paper WindCharge entity with player shooter and configured velocity; no cooldown or item consumption.
+2) Healing per Kill: eligible kill while holding GOD MACE heals to maximum health.
+3) Angel Beam: fall >=15 blocks arms it only after landing; next successful GOD MACE attack within configured 100-tick window triggers beam; eligible targets within 7 blocks take configured damage. Not an automatic landing blast.
+4) Thunder Stick: Shift + Left Click main-hand GOD MACE via Paper PlayerArmSwingEvent; lightning visuals (24 default strikes) and configurable damage within 20 blocks; shared target protection; shift-left block damage is cancelled.
+5) Ground Breaker: at least 3 distinct player victims within a configurable 60-tick attack window triggers shockwave damage/knockback; owner excluded; no cooldown (3-tick duplicate activation guard only).
+6) Divine Protection: 4/5/6/7 successful hits grant Strength II/III/IV/V; Speed and Regeneration scale progressively; chain resets after configured 50 ticks without a hit. The source never calls removePotionEffect and does not overwrite effects it does not own; plugin effects expire naturally, and a longer external refresh causes ownership tracking to be dropped.
+7) Beyond: Shift + Right Click GOD MACE; costs 10 health (5 hearts), 300-second cooldown, 60-second duration, 20-block eligible-enemy radius, 2 Iron Golem guards per eligible enemy player. Guards carry owner PDC, retarget only eligible targets, and are cleaned up on expiry, owner quit and plugin disable.
+
+GOD SPEAR
+8) Lunge: main-hand left-click; power/range increase with spear kill progression to level 10; velocity works in air and near blocks. Kills from the active thrown spear also advance progression.
+9) Thunder Dash / Double Lunge: two consecutive GOD SPEAR left-clicks within configurable 12-tick combo window trigger two movement impulses; configured 3-second cooldown; not Shift + Right Click.
+10) Spear Throw: hold/release right-click via Paper PlayerStopUsingItemEvent. Moving entity is an Item carrying the actual tagged Material.NETHERITE_SPEAR ItemStack, not an ItemDisplay or Trident. Each eligible target is hit once along the first 10-block forward line; item travels to configured max distance (28 default) then returns. Player/mob/hopper pickup blocked. Exact stack recovers on return, quit, death, world change and plugin disable; overflow drops safely.
+   Limitation: custom Loyalty-style travel moves a Paper Item entity carrying the native Netherite Spear stack; it is not a dedicated vanilla spear-projectile entity. Live validation remains required.
+11) Shadow: Shift + Right Click; 12-block radius, 19 seconds, 30-second cooldown, 12 health cost (6 hearts), Blindness/Nausea. Only air cells become Sculk; overlapping casts lease cells and restore after the final lease. Chunk plugin tickets hold chunks. Break/place changes mark cells modified; restoration occurs only if still plugin-owned Sculk. Health check prevents fatal payment.
+
+3. CROSS-CUTTING SOURCE CHANGES
+- Shared TargetProtection handles configured player/mob/animal/monster/armor-stand categories, whitelist/blacklist, owner, scoreboard teams, named teams, invulnerable players, tamed pets and the caster's own guards.
+- Duplicate prevention expanded for cursor placement, shift-click, number-key/hotbar and offhand swaps, drag, creative clone, double-click collect-to-cursor, player pickup, middle-click entity pick, hopper pickup/transfer and crafting.
+- `/goditem give <player> <mace|spear>` creates the selected tagged item, checks inventory/offhand for an existing copy, delivers it, handles overflow and tab-completes online players/weapon types.
+- `/goditem pack reload` reloads both ability YAML files.
+- Embedded resource pack `src/main/resources/resources-pack.zip` is extracted safely to plugin data before PackServer generates/hosts the pack.
+
+4. PAPER API DOCUMENTATION CHECKS
+- Paper 1.21.11 Javadocs document PlayerArmSwingEvent#getHand, PlayerStopUsingItemEvent#getItem, Item pickup controls/unlimited lifetime, and World plugin chunk-ticket methods.
+- Paper 1.21.11 item registry includes minecraft:netherite_spear; source creates Material.NETHERITE_SPEAR. No Trident class/material is used.
+- API documentation checks do not equal a complete compile or gameplay test.
+
+5. SOURCE-LEVEL VALIDATION
+- 11 source-level assertions passed for ability triggers, item identity, spear return, Shadow leases, command and inventory protections.
+- javac 21.0.12.1 parsing reported unresolved Bukkit/Paper symbols because Paper API is absent; no Java syntax-pattern diagnostics were found. This is NOT a successful compile.
+- All 6 YAML files parsed; all 4 resource-pack JSON files parsed.
+- Resource-pack ZIP: 8 entries; ZIP integrity passed.
+- Resource-pack SHA-1: c754e33e42e19f64b5e8ea08abb8768f0ddbc2c7 (matches RESOURCE-PACK-SHA1.txt).
+- Full source archive recreated and passes unzip -t.
+
+6. BUILD BLOCKER
+- OpenJDK 21.0.12.1 and javac 21.0.12.1 available.
+- Maven is not installed. `mvn clean package` was attempted and exited 127: `mvn: command not found`.
+- DNS lookups for repo.maven.apache.org and repo.papermc.io returned no addresses.
+- No Paper API jar is cached in ~/.m2/repository/io/papermc/paper/paper-api.
+- Plugin JAR: NOT GENERATED.
+- Paper 1.21.11 startup/integration/gameplay tests: NOT RUN.
+
+7. REQUIRED NEXT VALIDATION
+- Run `mvn clean package` where Maven and Paper repository DNS are available; fix any actual classpath/API errors.
+- Test all input combos and Angel Beam fall/land/attack on a live server.
+- Test spear collision, 10-block line, return, full inventory, disconnect/death/world change and shutdown.
+- Test Divine Protection alongside vanilla/beacon/potion/third-party effects.
+- Test overlapping Shadow casts, edits, explosions, chunk unload/reload and disable.
+- Test guard AI/cleanup and duplicate-prevention paths on a live Paper server.
+
+FINAL STATUS
+Source-level fixes applied across the 11 abilities and audited cross-cutting systems. Native Netherite Spear identity retained; no Trident substitution. Resource-pack ZIP verified. Java 21 verified. Maven build/JAR generation blocked by missing Maven and unavailable dependency DNS. No successful compilation or gameplay testing is claimed.
