@@ -1,62 +1,67 @@
-GOD SPEAR MACE — FINAL BUILD AND INTEGRATION VALIDATION
+GOD SPEAR MACE — FINAL BUILD AND RESOURCE-PACK RELEASE REPORT
 Validation date: 2026-12-10
 Repository: unknownperson945866-creator/GOD-MACE
-Branch: full-rebuild
+Release branch: full-rebuild
 Target: Paper 1.21.11 / Java 21 / Maven
 
-1. PRESERVATION
-- Validated the existing source archive; did not regenerate or rewrite Java implementations.
-- All 11 Java source files are present.
-- Existing GUI, commands, configs, abilities, item/protection code and resource-pack source remain included.
-- Added only a GitHub Actions build/verification workflow and this report.
-- No changes were made to main.
+1. RESOURCE-PACK DEFECT AND SOURCE INSPECTION
+- Inspected the actual source directory: src/main/resources/resources-pack/.
+- It contains 8 files: README.md, pack.mcmeta, two item-definition JSON files, two item-model JSON files, and two PNG textures.
+- The invalid object was the previously stored binary resources-pack.zip, not the source directory. The reliable repair was to regenerate the ZIP from the preserved source directory rather than trying to repair the old archive in place.
+- The workflow now creates a fresh ZIP with relative paths rooted at the pack directory, validates it, and embeds it in the Maven output.
+- The exact low-level corruption mechanism of the old ZIP (for example, truncation versus malformed central directory) was not independently established; this report does not guess at it.
+- No Java ability implementation was rewritten.
 
-2. LOCAL ENVIRONMENT
-- Java runtime: OpenJDK 21.0.12.1 — available.
-- javac: 21.0.12.1 — available.
-- Maven unavailable locally. `mvn -version` and `mvn clean package` exit 127 with `/bin/sh: 1: mvn: Permission denied`; executable lookup returns none.
-- Paper API is not cached under ~/.m2/repository/io/papermc/paper/paper-api.
-- DNS resolution fails for repo.maven.apache.org and repo.papermc.io.
+2. REBUILT RESOURCE PACK
+- Source files: 8.
+- ZIP entries: 8.
+- Required files present: pack.mcmeta; assets/godspearmace/items/god_mace.json; assets/godspearmace/items/god_spear.json; both item model JSON files; both item texture PNG files.
+- ZIP integrity: PASS (testzip/unzip validation).
+- pack.mcmeta and all JSON files parsed successfully.
+- Pack size: 2,188 bytes.
+- SHA-1: e6d1caf4df73099db1b07055f7c3abe671ad76f6.
+- SHA-256: ef095c0f9d6815b7788acfde727cccc6a364ca3d26d5b69d701b3820d31abfe8.
+- The regenerated resources-pack.zip was committed to full-rebuild by the build workflow (commit e116b7ab29da58cbaeacced4dc396bb793d59ddc).
 
-3. REMOTE BUILD ATTEMPT (GITHUB ACTIONS)
-- Added .github/workflows/build.yml to full-rebuild using Temurin Java 21 and Maven 3.9+.
-- Run 48606869665 executed on Ubuntu 26.04.
-- Environment setup passed: Maven 3.9.15 and Temurin Java 21.0.13.1 installed.
-- `mvn -B -ntp clean package` FAILED before Java compilation began.
-- Exact blocker: Maven Central returned HTTP 429 Too Many Requests resolving org.apache.maven.plugins:maven-clean-plugin:3.2.0 POM.
-- No Java compiler diagnostics were produced; Paper API symbols were not compiled; no plugin JAR was produced.
-- JAR verification and artifact upload steps were skipped.
-- Run: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48606869665
+3. BUILD
+- Successful GitHub Actions run: 48607801047.
+- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48607801047
+- Runner: Temurin Java 21.0.13.1; Apache Maven 3.9.15.
+- Command: mvn -B -ntp clean package (equivalent clean package build).
+- Result: BUILD SUCCESS.
+- 12 Java source files compiled with Java release 21; no Java/Paper API compilation errors.
+- The build ran against the freshly regenerated pack before packaging.
 
-4. RETRY PREPARATION
-- Updated workflow to mirror Maven Central through https://maven-central.storage-download.googleapis.com/maven2/
-- Retry workflow commit: 71363862cd168f668e2523619542dfd96e52cac2.
-- No second Actions run was visible at report time; the alternate-mirror retry is not verified.
+4. FINAL PLUGIN JAR
+- File: god-spear-mace-1.0.0.jar.
+- Size: 71,537 bytes.
+- SHA-256: 2d2bc07ed0e61577a60ef6fb82447a3c6432a50716a13ed472858a61b32337ea.
+- JAR ZIP integrity: PASS.
+- plugin.yml, plugin main class, mace/spear ability classes, listener, command, target protection class and resources-pack.zip are present.
+- plugin.yml was parsed from the JAR: main=com.alex.godspearmace.GodSpearMacePlugin; api-version=1.21.11; command=goditem.
+- The embedded resources-pack.zip was extracted and verified independently.
+- Embedded pack bytes exactly match the separately delivered pack; SHA-1 matches e6d1caf4df73099db1b07055f7c3abe671ad76f6.
 
-5. SOURCE / DESCRIPTOR / RESOURCE VALIDATION
-- Source archive ZIP integrity passed; 82 entries.
-- All 11 Java source files are present.
-- POM is valid XML; declares io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT with provided scope and Java release 21.
-- plugin.yml parsed as YAML; declares main class com.alex.godspearmace.GodSpearMacePlugin and command goditem.
-- Six YAML files parsed successfully: plugin.yml, config.yml, mace.yml, spear.yml, messages.yml, gui.yml.
-- Embedded resource pack has 8 entries; ZIP integrity passed.
-- All embedded resource-pack JSON and pack.mcmeta parsed successfully.
-- Required embedded entries include pack.mcmeta and GOD SPEAR/GOD MACE item definitions.
-- Embedded resource-pack SHA-1: c754e33e42e19f64b5e8ea08abb8768f0ddbc2c7.
+5. AUTOMATED CHECKS AND LIMITATIONS
+- Maven build/compilation: PASS.
+- Plugin JAR ZIP integrity: PASS.
+- Required JAR entries and plugin descriptor: PASS.
+- Resource-pack ZIP integrity, required entries and JSON parsing: PASS.
+- Embedded pack equality with delivered pack: PASS.
+- Maven Surefire: "No tests to run"; no unit-test sources exist, so automated unit tests were not run.
+- Live Paper 1.21.11 gameplay testing: NOT PERFORMED. No live gameplay or runtime integration success is claimed.
 
-6. JAR / TEST STATUS
-- Final plugin JAR: NOT GENERATED.
-- JAR integrity / compiled class presence: NOT VERIFIED because no JAR exists.
-- Maven unit tests: NOT RUN; dependency/plugin resolution failed before compilation.
-- Paper 1.21.11 live server tests: NOT RUN.
-- No gameplay validation is claimed.
+6. ARTIFACT
+- GitHub Actions artifact ID: 16435146928.
+- Artifact name: god-spear-mace-build.
+- Artifact SHA-256: 5a6553b9d6552189210aba49945efa95f860b07bd46263f60c66fdb931851f02.
+- Artifact URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48607801047/artifacts/16435146928
+- Local release deliverables: god-spear-mace-1.0.0.jar, god-spear-mace-pack.zip and GOD-SPEAR-MACE-source-final.zip.
 
-7. REQUIRED NEXT STEPS
-- Complete `mvn clean package` after alternate Central mirror resolves dependencies.
-- Fix any actual Java/Paper API compile errors from that run.
-- Verify plugin.yml, compiled classes, JAR integrity and embedded resource pack.
-- Run unit tests and live Paper 1.21.11 tests for all 11 abilities, spear return/recovery, inventory duplication, potion coexistence, Shadow restoration and guard cleanup.
-- Upload verified JAR as a GitHub Actions artifact and update this report with exact run/artifact identifiers.
+7. BRANCH SAFETY
+- Changes and regenerated ZIP were committed only to full-rebuild.
+- Latest branch head at report preparation: e116b7ab29da58cbaeacced4dc396bb793d59ddc.
+- main was not modified or overwritten.
 
 FINAL STATUS
-The existing project is preserved and packaged for external building. Descriptor/config/resource-pack checks pass. Java 21 and Maven 3.9.15 were available in the remote runner, but the first real Maven build failed before compilation because Maven Central returned HTTP 429 while resolving the clean plugin. An alternate Central mirror has been committed to full-rebuild but is not yet verified. No plugin JAR, successful compile, automated test result, or live gameplay test is claimed.
+The invalid stored resource-pack archive was replaced by a fresh ZIP generated from the 8 preserved source files. The regenerated pack passed integrity and content checks, was embedded byte-for-byte in the plugin JAR, and the Java 21 / Maven 3.9.15 clean package build succeeded. JAR and resource-pack artifact checks passed. Unit tests were unavailable and live Paper gameplay testing remains outstanding.
