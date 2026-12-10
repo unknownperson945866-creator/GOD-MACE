@@ -91,6 +91,7 @@ public final class MaceAbilities {
         angelKillProgress.put(id, 0);
         saveAngelProgress();
         angelActive.add(id);
+        if (player.getHealth() <= plugin.getConfig().getDouble("mace.angel-aura.low-health-threshold", 6.0)) lowHealthTriggered.add(id);
         player.sendMessage("§6✦ ANGEL AURA ACTIVATED §f(" + reason + ")");
         player.getWorld().playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE,
                 (float) plugin.getConfig().getDouble("mace.angel-aura.sound-volume", 1.0),
@@ -122,7 +123,7 @@ public final class MaceAbilities {
     }
 
     public void thunderStick(Player player) {
-        if (!plugin.maceEnabled("thunder-stick")) return;
+        if (!plugin.maceEnabled("thunder-stick") || !plugin.getConfig().getBoolean("mace.thunder-stick-enabled", true)) return;
         UUID owner = player.getUniqueId();
         if (!plugin.getCooldowns().ready(owner, "mace_thunder_stick")) return;
         double radius = Math.max(0, plugin.getConfig().getDouble("mace.thunder-stick-radius", 20));
