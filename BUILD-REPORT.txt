@@ -51,8 +51,8 @@ The user previously marked these abilities and shared systems as gameplay PASS. 
 
 3. BUILD AND AUTOMATED VERIFICATION
 
-- GitHub Actions run: #32, ID 48631265075.
-- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631265075
+- GitHub Actions run: #35, ID 48631549593.
+- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631549593
 - Result: SUCCESS.
 - Runner: Temurin Java 21.0.13.1; Apache Maven 3.9.15.
 - Command: mvn -B -ntp clean package.
@@ -70,14 +70,14 @@ The user previously marked these abilities and shared systems as gameplay PASS. 
 Plugin JAR:
 - File: god-spear-mace-1.0.0.jar
 - Size: 75,942 bytes
-- SHA-256: 9181ef4bd0092d4a243705cf2571f85f70c37f6a1011e0b51d17589774e79616
+- SHA-256: b1eca8ef9a2dab67cb5509694e68696c25737381716353f032e4cfef90377772
 
 Resource pack:
 - File: resources-pack.zip
 - Size: 2,473 bytes
 - Entries: 8
-- SHA-1: 2b4934a068506304acff1029d7b3ae4288fec2d4
-- SHA-256: cbaecbab1a9c11031efe6cc57786fbf3ef6b8493880a42396bb8ebb7b5fe4926
+- SHA-1: d60c357876dc56cdd0e40cdeada519ca6bc3c31f
+- SHA-256: 7ec34e010873f81fa6a09db2b23a8edcad4dafa0feb14bbbf3e7824df23b5921
 
 Complete source archive:
 - File: god-spear-mace-source.zip
@@ -85,9 +85,9 @@ Complete source archive:
 - Included in the GitHub Actions artifact.
 
 GitHub Actions artifact:
-- Artifact ID: 16448535787
+- Artifact ID: 16448595993
 - Name: god-spear-mace-build
-- URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631265075/artifacts/16448535787
+- URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631549593/artifacts/16448595993
 - Contents: plugin JAR, complete source archive, generated resource-pack ZIP and this report.
 
 5. STATUS SUMMARY
@@ -103,7 +103,7 @@ GitHub Actions artifact:
 6. BRANCH SAFETY
 
 - All project changes are confined to full-rebuild.
-- Branch head when this report was prepared: 5967d288d1f94369f9e8aa86bc4d1ac30d10881d.
+- Branch head when this report was prepared: b3f482f3efa52fb4441bc7737db173872416a288.
 - main remains unchanged at a6971ad514a641a951d5175fd50b04b04df55405.
 - Workflow serializes release builds, creates reproducible archives and avoids failing a verified build merely because the branch advances during generated-pack publication. If a checkout becomes stale, the ZIP remains in the artifact and the outdated commit is skipped.
 
