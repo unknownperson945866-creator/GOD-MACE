@@ -95,7 +95,7 @@ public final class MaceAbilities {
         if (current != null) {
             long expectedExpiry = effectExpiries.getOrDefault(id, Map.of()).getOrDefault(type, 0L);
             long expectedRemaining = Math.max(0L, (expectedExpiry - System.currentTimeMillis()) / 50L);
-            if (current.getDuration() > expectedRemaining + 5L) return;
+            if (Math.abs(current.getDuration() - expectedRemaining) > 20L) return;
         }
         applied.put(type, amplifier);
         long expiry = System.currentTimeMillis() + duration * 50L;
