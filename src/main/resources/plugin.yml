@@ -1,15 +1,15 @@
-name: GOD-MACE
+name: GodSpearMace
 version: 1.0.0
-main: com.alex.godmace.GodMacePlugin
-api-version: '1.21'
-author: ALEX
-description: Custom GOD MACE weapon and ability system.
+main: com.alex.godspearmace.GodSpearMacePlugin
+api-version: '1.21.11'
+author: Alex
+website: https://github.com/unknownperson945866-creator/GOD-MACE
 commands:
-  godmace:
-    description: Gives the custom GOD MACE.
-    usage: /godmace
-    permission: godmace.admin
+  goditem:
+    description: Opens the GOD weapon selector and manages the resource pack.
+    usage: /goditem | /goditem give <player> <mace|spear> | /goditem pack <reload|status|generate>
+    permission: goditem.admin
 permissions:
-  godmace.admin:
-    description: Allows the player to receive the GOD MACE.
-    default: op
+  goditem.admin: {default: op}
+  godmace.admin: {default: op}
+  godspear.admin: {default: op}
