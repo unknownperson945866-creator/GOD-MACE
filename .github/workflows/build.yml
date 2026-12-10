@@ -36,6 +36,26 @@ jobs:
             </mirrors>
           </settings>
           EOF
+      - name: Rebuild embedded resource pack from preserved source assets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          source = Path("src/main/resources/resources-pack")
+          output = Path("src/main/resources/resources-pack.zip")
+          assert source.is_dir(), "resource-pack source directory missing"
+          files = sorted(p for p in source.rglob("*") if p.is_file())
+          assert files, "resource-pack source directory is empty"
+          with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+              for path in files:
+                  archive.write(path, path.relative_to(source).as_posix())
+          with ZipFile(output) as archive:
+              assert archive.testzip() is None
+              names = set(archive.namelist())
+              required = {"pack.mcmeta", "assets/godspearmace/items/god_spear.json", "assets/godspearmace/items/god_mace.json"}
+              assert required <= names, f"missing pack entries: {required - names}"
+          print(f"Rebuilt resource pack from {len(files)} preserved source files")
+          PY
       - name: Verify Maven version
         run: |
           mvn --version
@@ -58,13 +78,14 @@ jobs:
           unzip -t src/main/resources/resources-pack.zip
           python3 - <<'PY'
           import zipfile
-          with zipfile.ZipFile("src/main/resources/resources-pack.zip") as z:
+          with zipfile.ZipFile("target/god-spear-mace-1.0.0.jar") as jar:
+              pack = jar.read("resources-pack.zip")
+          with zipfile.ZipFile(__import__("io").BytesIO(pack)) as z:
               assert z.testzip() is None
-              names=set(z.namelist())
-              required={"pack.mcmeta","assets/godspearmace/items/god_spear.json","assets/godspearmace/items/god_mace.json"}
-              missing=required-names
-              assert not missing, f"missing resource pack files: {missing}"
-          print("Embedded resource pack: OK")
+              names = set(z.namelist())
+              required = {"pack.mcmeta", "assets/godspearmace/items/god_spear.json", "assets/godspearmace/items/god_mace.json"}
+              assert required <= names, f"missing embedded pack entries: {required - names}"
+          print("Embedded resource pack inside plugin JAR: OK")
           PY
       - name: Upload build deliverables
         uses: actions/upload-artifact@v4
