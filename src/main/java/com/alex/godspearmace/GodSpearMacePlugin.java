@@ -15,6 +15,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.configuration.file.FileConfiguration;
 import java.io.File;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public final class GodSpearMacePlugin extends JavaPlugin {
  private WeaponItems weapons; private TargetProtection protection; private Cooldowns cooldowns; private AuraManager auraManager; private MaceAbilities maceAbilities; private SpearAbilities spearAbilities; private WeaponGui gui; private PackServer packServer; private FileConfiguration maceConfig,spearConfig;
@@ -27,7 +32,23 @@ public final class GodSpearMacePlugin extends JavaPlugin {
  public void loadAbilityConfigs(){maceConfig=YamlConfiguration.loadConfiguration(new File(getDataFolder(),"mace.yml"));spearConfig=YamlConfiguration.loadConfiguration(new File(getDataFolder(),"spear.yml"));}
  public boolean maceEnabled(String key){return maceConfig==null||maceConfig.getBoolean("abilities."+key,true);}
  public boolean spearEnabled(String key){return spearConfig==null||spearConfig.getBoolean("abilities."+key,true);}
- public void copyPackResources(){String[] files={"pack.mcmeta","assets/godspearmace/items/god_mace.json","assets/godspearmace/items/god_spear.json","assets/godspearmace/models/item/god_mace.json","assets/godspearmace/models/item/god_spear.json","assets/godspearmace/textures/item/god_mace.png","assets/godspearmace/textures/item/god_spear.png","README.md"};for(String f:files)saveResource("resources-pack/"+f,false);}
+ public void copyPackResources(){
+  Path folder=getDataFolder().toPath().resolve("resources-pack");
+  try(InputStream stream=getResource("resources-pack.zip")){
+   if(stream==null){getLogger().warning("Embedded resources-pack.zip is missing.");return;}
+   Files.createDirectories(folder);
+   try(ZipInputStream zip=new ZipInputStream(stream)){
+    ZipEntry entry;
+    while((entry=zip.getNextEntry())!=null){
+     Path output=folder.resolve(entry.getName()).normalize();
+     if(!output.startsWith(folder))throw new IllegalStateException("Invalid resource pack entry: "+entry.getName());
+     if(entry.isDirectory())Files.createDirectories(output);
+     else {Files.createDirectories(output.getParent());Files.copy(zip,output,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+     zip.closeEntry();
+    }
+   }
+  }catch(Exception ex){getLogger().warning("Could not extract embedded resource pack: "+ex.getMessage());}
+ }
  @Override public void onDisable(){if(spearAbilities!=null){spearAbilities.save();spearAbilities.cleanup();}if(auraManager!=null)auraManager.stopAll();if(maceAbilities!=null)maceAbilities.cleanup();if(packServer!=null)packServer.close();}
  public WeaponItems getWeapons(){return weapons;} public TargetProtection getProtection(){return protection;} public Cooldowns getCooldowns(){return cooldowns;} public AuraManager getAuraManager(){return auraManager;} public MaceAbilities getMaceAbilities(){return maceAbilities;} public SpearAbilities getSpearAbilities(){return spearAbilities;} public WeaponGui getGui(){return gui;} public PackServer getPackServer(){return packServer;}
 }
