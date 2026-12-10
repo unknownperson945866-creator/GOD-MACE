@@ -11,6 +11,8 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.scheduler.BukkitTask;
 import java.io.File;
 import java.util.*;
 
@@ -20,6 +22,8 @@ public final class SpearAbilities {
     private final Map<UUID, ThrowState> throwsByOwner = new HashMap<>();
     private final Map<Location, ShadowCell> shadowCells = new HashMap<>();
     private final Map<String, Integer> shadowChunkLeases = new HashMap<>();
+    private final Map<UUID, Set<Location>> shadowByOwner = new HashMap<>();
+    private final Map<UUID, BukkitTask> shadowTasks = new HashMap<>();
 
     private static final class ThrowState {
         final UUID owner; final UUID itemEntity; final ItemStack stack; final Location lastLocation; BukkitRunnable task;
@@ -151,46 +155,84 @@ public final class SpearAbilities {
             entity.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, durationTicks, 0, true, false, true));
             entity.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, durationTicks, 0, true, false, true));
         }
-        Map<Location, Boolean> leased = new HashMap<>();
-        Location center = player.getLocation(); int r=(int)Math.ceil(radius);
-        for (int x=-r; x<=r; x++) for (int y=-2; y<=2; y++) for (int z=-r; z<=r; z++) {
-            if (x*x+z*z > radius*radius) continue;
-            Block block = center.getWorld().getBlockAt(center.getBlockX()+x, center.getBlockY()+y, center.getBlockZ()+z);
+        Set<Location> leased = new HashSet<>();
+        Location center = player.getLocation();
+        int r = (int) Math.ceil(radius);
+        int depth = Math.max(1, Math.min(8, plugin.getConfig().getInt("spear.shadow-ground-search-depth", 3)));
+        double clearance = Math.max(1.0, plugin.getConfig().getDouble("spear.shadow-minimum-player-clearance", 2.5));
+        int corridor = Math.max(1, Math.min(4, plugin.getConfig().getInt("spear.shadow-escape-corridor-width", 2)));
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            double horizontal = Math.sqrt(x * x + z * z);
+            if (horizontal > radius || horizontal < clearance) continue;
+            // Keep four open radial corridors so affected players always have an escape route.
+            if ((Math.abs(x) <= corridor && Math.abs(z) > corridor) ||
+                    (Math.abs(z) <= corridor && Math.abs(x) > corridor)) continue;
+            int groundY = Integer.MIN_VALUE;
+            for (int offset = 1; offset <= depth; offset++) {
+                int y = center.getBlockY() - offset;
+                Block candidateGround = center.getWorld().getBlockAt(center.getBlockX() + x, y, center.getBlockZ() + z);
+                if (candidateGround.getType().isSolid() && !candidateGround.isLiquid()) { groundY = y; break; }
+            }
+            if (groundY == Integer.MIN_VALUE) continue;
+            Block block = center.getWorld().getBlockAt(center.getBlockX() + x, groundY + 1, center.getBlockZ() + z);
+            if (!block.getType().isAir() || block.isLiquid()) continue;
+            // Test the full two-block player-height volume, not merely the block center.
+            BoundingBox occupiedSpace = new BoundingBox(block.getX() + .02, block.getY() + .02, block.getZ() + .02,
+                    block.getX() + .98, block.getY() + 1.98, block.getZ() + .98);
+            boolean occupied = !center.getWorld().getNearbyEntities(occupiedSpace).isEmpty();
+            if (occupied) continue;
+            // Do not create an eruption immediately beside any player, including the owner.
+            boolean nearPlayer = center.getWorld().getNearbyEntities(block.getLocation().add(.5, 0, .5), clearance, 2.0, clearance)
+                    .stream().filter(entity -> entity instanceof Player)
+                    .anyMatch(entity -> entity.getLocation().distanceSquared(block.getLocation().add(.5, 0, .5)) < clearance * clearance);
+            if (nearPlayer) continue;
             Location key = block.getLocation();
             ShadowCell cell = shadowCells.get(key);
             if (cell != null) {
-                if (block.getType() == Material.SCULK) { cell.leases++; leased.put(key, true); }
+                if (block.getType() == Material.SCULK) { cell.leases++; leased.add(key); }
                 continue;
             }
-            if (!block.getType().isAir()) continue;
-            if (cell == null) {
-                cell = new ShadowCell(block.getBlockData().clone()); shadowCells.put(key, cell);
-                block.setType(Material.SCULK, false);
-                String chunkKey = chunkKey(block.getWorld(), block.getChunk().getX(), block.getChunk().getZ());
-                int chunkCount = shadowChunkLeases.getOrDefault(chunkKey, 0);
-                if (chunkCount == 0) block.getWorld().addPluginChunkTicket(block.getChunk().getX(), block.getChunk().getZ(), plugin);
-                shadowChunkLeases.put(chunkKey, chunkCount + 1);
-            } else cell.leases++;
-            leased.put(key, true);
+            cell = new ShadowCell(block.getBlockData().clone());
+            shadowCells.put(key, cell);
+            block.setType(Material.SCULK, false);
+            String chunkKey = chunkKey(block.getWorld(), block.getChunk().getX(), block.getChunk().getZ());
+            int chunkCount = shadowChunkLeases.getOrDefault(chunkKey, 0);
+            if (chunkCount == 0) block.getWorld().addPluginChunkTicket(block.getChunk().getX(), block.getChunk().getZ(), plugin);
+            shadowChunkLeases.put(chunkKey, chunkCount + 1);
+            leased.add(key);
         }
-        new BukkitRunnable() { @Override public void run() {
-            for (Location key : leased.keySet()) {
-                ShadowCell cell = shadowCells.get(key); if (cell == null) continue;
-                cell.leases--;
-                if (cell.leases <= 0) {
-                    Block block = key.getBlock();
-                    if (cell.restoreAllowed && block.getType() == Material.SCULK) block.setBlockData(cell.original, false);
-                    shadowCells.remove(key);
-                    if (key.getWorld() != null) {
-                        String chunkKey = chunkKey(key.getWorld(), key.getBlockX() >> 4, key.getBlockZ() >> 4);
-                        int remaining = shadowChunkLeases.getOrDefault(chunkKey, 1) - 1;
-                        if (remaining <= 0) { shadowChunkLeases.remove(chunkKey); key.getWorld().removePluginChunkTicket(key.getBlockX() >> 4, key.getBlockZ() >> 4, plugin); }
-                        else shadowChunkLeases.put(chunkKey, remaining);
-                    }
-                }
-            }
-        }}.runTaskLater(plugin, durationTicks);
+        shadowByOwner.put(player.getUniqueId(), leased);
+        BukkitTask oldTask = shadowTasks.remove(player.getUniqueId());
+        if (oldTask != null) oldTask.cancel();
+        BukkitTask restoreTask = plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> releaseShadow(player.getUniqueId()), durationTicks);
+        shadowTasks.put(player.getUniqueId(), restoreTask);
         player.getWorld().spawnParticle(Particle.SCULK_SOUL, player.getLocation(), 100, radius/2, 1, radius/2, .02);
+    }
+
+    private void releaseShadow(UUID owner) {
+        BukkitTask task = shadowTasks.remove(owner);
+        if (task != null && !task.isCancelled()) task.cancel();
+        Set<Location> leased = shadowByOwner.remove(owner);
+        if (leased == null) return;
+        for (Location key : leased) {
+            ShadowCell cell = shadowCells.get(key);
+            if (cell == null) continue;
+            cell.leases--;
+            if (cell.leases > 0) continue;
+            Block block = key.getBlock();
+            if (cell.restoreAllowed && block.getType() == Material.SCULK) block.setBlockData(cell.original, false);
+            shadowCells.remove(key);
+            World world = key.getWorld();
+            if (world != null) {
+                String chunkKey = chunkKey(world, key.getBlockX() >> 4, key.getBlockZ() >> 4);
+                int remaining = shadowChunkLeases.getOrDefault(chunkKey, 1) - 1;
+                if (remaining <= 0) {
+                    shadowChunkLeases.remove(chunkKey);
+                    world.removePluginChunkTicket(key.getBlockX() >> 4, key.getBlockZ() >> 4, plugin);
+                } else shadowChunkLeases.put(chunkKey, remaining);
+            }
+        }
     }
 
     public void markShadowModified(Location location) {
@@ -211,16 +253,16 @@ public final class SpearAbilities {
     public void clearPlayer(UUID id) {
         ThrowState state = throwsByOwner.get(id);
         if (state != null) recover(state, Bukkit.getPlayer(id));
+        releaseShadow(id);
     }
     public void cleanup() {
         for (ThrowState state : new ArrayList<>(throwsByOwner.values())) recover(state, Bukkit.getPlayer(state.owner));
-        for (var entry : new HashMap<>(shadowCells).entrySet()) {
-            Block block = entry.getKey().getBlock();
-            if (entry.getValue().restoreAllowed && block.getType() == Material.SCULK) block.setBlockData(entry.getValue().original, false);
-            
-        }
+        for (UUID owner : new HashSet<>(shadowByOwner.keySet())) releaseShadow(owner);
         for (String key : new HashSet<>(shadowChunkLeases.keySet())) { String[] parts=key.split(":"); if(parts.length==3) { World world=Bukkit.getWorld(UUID.fromString(parts[0])); if(world!=null) world.removePluginChunkTicket(Integer.parseInt(parts[1]),Integer.parseInt(parts[2]),plugin); } }
         shadowChunkLeases.clear();
         shadowCells.clear();
+        shadowByOwner.clear();
+        shadowTasks.values().forEach(BukkitTask::cancel);
+        shadowTasks.clear();
     }
 }
