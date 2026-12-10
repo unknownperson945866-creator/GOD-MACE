@@ -1,0 +1,9 @@
+# Override values here; defaults and shared settings are in config.yml.
+abilities:
+  wind-charge: true
+  healing-per-kill: true
+  angel-beam: true
+  thunder-stick: true
+  ground-breaker: true
+  divine-protection: true
+  beyond: true
