@@ -8,7 +8,7 @@ Target: Paper 1.21.11 / Java 21 / Maven 3.9+
 
 ANGEL AURA (replaces Angel Beam)
 - IMPLEMENTED: Removed the Angel Beam fall-distance/next-hit activation path and obsolete Angel Beam configuration.
-- IMPLEMENTED: Angel Aura activates independently at or below 6.0 health points (3 hearts), or after 5 eligible player kills while the GOD MACE is held.
+- IMPLEMENTED: Angel Aura activates independently at or below 6.0 health points (3 hearts), or after 5 eligible player kills while the GOD MACE is held. Either trigger is sufficient.
 - IMPLEMENTED: Kill progression is saved to angel-aura-progress.yml and survives player reconnects, deaths and server restarts. Progress resets after a successful aura activation.
 - IMPLEMENTED: Default duration 10 seconds; Strength V, Speed V, Jump Boost V, Regeneration V and Resistance V; configurable healing burst (default 8 health points), cooldown (default 180 seconds), effects, levels, durations, sound and particles.
 - IMPLEMENTED: Existing potion effects are not overwritten. If an effect is already active, Angel Aura leaves that effect untouched.
@@ -34,7 +34,7 @@ SHADOW
 RESOURCE PACK
 - IMPLEMENTED: Confirmed the item definitions use the 1.21.11 item-model layout and the item_model IDs assigned by WeaponItems.java: godspearmace:god_mace and godspearmace:god_spear.
 - IMPLEMENTED: Confirmed both item definitions resolve to the expected model JSON files and both model texture references resolve to existing PNG files.
-- IMPLEMENTED: Pack format is 75. The ZIP is regenerated from the eight preserved source files with pack.mcmeta at the archive root.
+- IMPLEMENTED: Pack format is 75. The ZIP is regenerated reproducibly from the eight preserved source files with pack.mcmeta at the archive root.
 - IMPLEMENTED: Plugin extracts the embedded pack after clearing stale extracted assets, regenerates the hosted ZIP, calculates SHA-1, serves /pack.zip with HTTP headers, and sends the URL/hash to clients when resource-pack.public-url is configured.
 - IMPORTANT CONFIGURATION: resource-pack.public-url remains blank by default. Set it to a publicly reachable HTTP(S) URL pointing to this server's /pack.zip endpoint. Without that URL the pack is generated and hosted locally, but the plugin does not send a client download request.
 - AUTOMATED TESTED: CI parsed pack metadata and JSON, validated item-model IDs, model references, texture paths and PNG signatures, checked ZIP integrity/root entries, and verified the embedded pack matches the generated ZIP byte-for-byte.
@@ -51,8 +51,8 @@ The user previously marked these abilities and shared systems as gameplay PASS. 
 
 3. BUILD AND AUTOMATED VERIFICATION
 
-- GitHub Actions run: #30, ID 48630888153.
-- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48630888153
+- GitHub Actions run: #32, ID 48631265075.
+- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631265075
 - Result: SUCCESS.
 - Runner: Temurin Java 21.0.13.1; Apache Maven 3.9.15.
 - Command: mvn -B -ntp clean package.
@@ -70,26 +70,24 @@ The user previously marked these abilities and shared systems as gameplay PASS. 
 Plugin JAR:
 - File: god-spear-mace-1.0.0.jar
 - Size: 75,942 bytes
-- SHA-256: c261b10d1e7566ea3415ae07fe8fd6adf790f76a3b6893f9b4f900bb876e3fd5
+- SHA-256: 9181ef4bd0092d4a243705cf2571f85f70c37f6a1011e0b51d17589774e79616
 
 Resource pack:
 - File: resources-pack.zip
 - Size: 2,473 bytes
 - Entries: 8
-- SHA-1: dc206a30eb2cc2319ec284ad04854c87af753545
-- SHA-256: c5cc99cfb4a1a76362ae03694fe685cf92664075598b0308d50308347193ba2c
+- SHA-1: 2b4934a068506304acff1029d7b3ae4288fec2d4
+- SHA-256: cbaecbab1a9c11031efe6cc57786fbf3ef6b8493880a42396bb8ebb7b5fe4926
 
 Complete source archive:
 - File: god-spear-mace-source.zip
-- Size: 38,137 bytes
 - Project files: 32
-- SHA-256: ebeaf653f2f7c276b8755627ba24266bfd974a399790c0083eabc93c55bc3bcb
+- Included in the GitHub Actions artifact.
 
 GitHub Actions artifact:
-- Artifact ID: 16448300780
+- Artifact ID: 16448535787
 - Name: god-spear-mace-build
-- Artifact ZIP SHA-256: b22e4bb67e2c7b0fd739516fd052c022ccf2f98a52f274f9e2f08e5d6715f368
-- URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48630888153/artifacts/16448300780
+- URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631265075/artifacts/16448535787
 - Contents: plugin JAR, complete source archive, generated resource-pack ZIP and this report.
 
 5. STATUS SUMMARY
@@ -105,9 +103,9 @@ GitHub Actions artifact:
 6. BRANCH SAFETY
 
 - All project changes are confined to full-rebuild.
-- Branch head when this report was prepared: b753ec0bb214e3ed0d8c655e3056ad21a1e05ab3.
+- Branch head when this report was prepared: 5967d288d1f94369f9e8aa86bc4d1ac30d10881d.
 - main remains unchanged at a6971ad514a641a951d5175fd50b04b04df55405.
-- Workflow now avoids failing a verified build merely because the branch advances during generated-pack publication; it skips publishing a stale ZIP commit while retaining the build artifact.
+- Workflow serializes release builds, creates reproducible archives and avoids failing a verified build merely because the branch advances during generated-pack publication. If a checkout becomes stale, the ZIP remains in the artifact and the outdated commit is skipped.
 
 FINAL LIMITATION
 The plugin compiles and the resource-pack files and embedded archive pass automated checks. This is not a claim of complete gameplay completion: Angel Aura, Thunder Stick, Shadow, the preserved abilities, external resource-pack delivery and visible in-game textures still require live Paper 1.21.11 testing.
