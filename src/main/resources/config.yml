@@ -16,12 +16,40 @@ general:
   target-blacklist: []
 mace:
   wind-charge-speed: 1.6
-  angel-beam-fall-distance: 15.0
-  angel-beam-window-ticks: 100
-  angel-beam-radius: 7.0
-  angel-beam-damage: 8.0
+  angel-aura:
+    low-health-threshold: 6.0
+    required-player-kills: 5
+    duration-seconds: 10
+    effect-level: 5
+    healing-burst: 8.0
+    cooldown-seconds: 180
+    particle-period-ticks: 5
+    sound-volume: 1.0
+    sound-pitch: 1.2
+    effects:
+      strength: true
+      speed: true
+      jump-boost: true
+      regeneration: true
+      resistance: true
+    effect-levels:
+      strength: 5
+      speed: 5
+      jump-boost: 5
+      regeneration: 5
+      resistance: 5
+    effect-duration-seconds:
+      strength: 10
+      speed: 10
+      jump-boost: 10
+      regeneration: 10
+      resistance: 10
+  thunder-stick-enabled: true
+  thunder-stick-minimum-damage: 12.0
   thunder-stick-radius: 20.0
   thunder-stick-damage: 8.0
+  thunder-stick-cooldown-seconds: 20
+  thunder-stick-target-categories: [players, monsters, animals, mobs]
   ground-breaker-radius: 6.0
   ground-breaker-damage: 8.0
   ground-breaker-knockback: 1.4
@@ -50,6 +78,9 @@ spear:
   shadow-duration-seconds: 19
   shadow-cooldown-seconds: 30
   shadow-health-cost: 12.0
+  shadow-ground-search-depth: 3
+  shadow-minimum-player-clearance: 2.5
+  shadow-escape-corridor-width: 2
 resource-pack:
   enabled: true
   send-on-join: true
