@@ -2,7 +2,7 @@
 abilities:
   wind-charge: true
   healing-per-kill: true
-  angel-beam: true
+  angel-aura: true
   thunder-stick: true
   ground-breaker: true
   divine-protection: true
