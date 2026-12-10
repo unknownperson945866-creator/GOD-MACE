@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -77,16 +77,25 @@ jobs:
           unzip -t "$JAR"
           unzip -t src/main/resources/resources-pack.zip
           python3 - <<'PY'
-          import zipfile
+          import io, zipfile
           with zipfile.ZipFile("target/god-spear-mace-1.0.0.jar") as jar:
               pack = jar.read("resources-pack.zip")
-          with zipfile.ZipFile(__import__("io").BytesIO(pack)) as z:
+          with zipfile.ZipFile(io.BytesIO(pack)) as z:
               assert z.testzip() is None
               names = set(z.namelist())
               required = {"pack.mcmeta", "assets/godspearmace/items/god_spear.json", "assets/godspearmace/items/god_mace.json"}
               assert required <= names, f"missing embedded pack entries: {required - names}"
           print("Embedded resource pack inside plugin JAR: OK")
           PY
+      - name: Commit regenerated pack to full-rebuild
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/main/resources/resources-pack.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "Regenerate embedded resource pack from source assets"
+            git push origin HEAD:full-rebuild
+          fi
       - name: Upload build deliverables
         uses: actions/upload-artifact@v4
         with:
