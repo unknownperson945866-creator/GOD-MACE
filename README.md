@@ -38,6 +38,6 @@ mvn -B -ntp clean package
 
 Output: `target/god-spear-mace-1.0.0.jar`.
 
-The GitHub Actions build artifact includes the plugin JAR, regenerated resource-pack ZIP, complete Maven source archive and build report. See [BUILD-REPORT.txt](BUILD-REPORT.txt) for verified build results and remaining test limitations.
+The GitHub Actions build artifact includes the plugin JAR, regenerated resource-pack ZIP, complete Maven source archive and build report. The source archive contains the Maven project, Java sources, configuration, resource-pack source assets and CI workflow. See [BUILD-REPORT.txt](BUILD-REPORT.txt) for verified build results and remaining test limitations.
 
 All source changes are on `full-rebuild`. Do not push to, merge into or modify `main`.
