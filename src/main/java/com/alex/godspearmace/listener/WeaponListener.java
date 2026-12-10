@@ -20,8 +20,6 @@ import java.util.*;
 public final class WeaponListener implements Listener {
     private final GodSpearMacePlugin plugin;
     private final Map<UUID, Long> spearSwing = new HashMap<>();
-    private final Map<UUID, Double> fallPeaks = new HashMap<>();
-    private final Map<UUID, Long> pendingAngelBeam = new HashMap<>();
 
     public WeaponListener(GodSpearMacePlugin plugin) { this.plugin=plugin; }
 
@@ -51,10 +49,7 @@ public final class WeaponListener implements Listener {
     public void leftClick(PlayerArmSwingEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         Player player=event.getPlayer(); ItemStack hand=player.getInventory().getItemInMainHand();
-        if (plugin.getWeapons().isMace(hand)) {
-            if (player.isSneaking() && plugin.maceEnabled("thunder-stick")) plugin.getMaceAbilities().thunderStick(player);
-            return;
-        }
+        if (plugin.getWeapons().isMace(hand)) return;
         if (!plugin.getWeapons().isSpear(hand)) return;
         long now=System.currentTimeMillis(); long window=plugin.getConfig().getLong("spear.dash-combo-window-ticks",12)*50L;
         long previous=spearSwing.getOrDefault(player.getUniqueId(),0L);
@@ -68,23 +63,6 @@ public final class WeaponListener implements Listener {
         }
     }
 
-    @EventHandler public void trackFall(PlayerMoveEvent event) {
-        Player player=event.getPlayer();
-        if (event.getTo()==null || event.getFrom().distanceSquared(event.getTo()) < 0.0001) return;
-        UUID id=player.getUniqueId();
-        if (!player.isOnGround()) {
-            fallPeaks.merge(id,(double)player.getFallDistance(),Math::max);
-        } else {
-            double peak=fallPeaks.getOrDefault(id,(double)player.getFallDistance()); fallPeaks.remove(id);
-            if (peak>=plugin.getConfig().getDouble("mace.angel-beam-fall-distance",15) && plugin.maceEnabled("angel-beam")) {
-                long landedAt=System.currentTimeMillis();
-                pendingAngelBeam.put(id,landedAt);
-                long windowTicks=plugin.getConfig().getLong("mace.angel-beam-window-ticks",100);
-                plugin.getServer().getScheduler().runTaskLater(plugin,()->pendingAngelBeam.remove(id,landedAt),windowTicks+1L);
-            }
-        }
-    }
-
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
     public void windChargeDamage(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof WindCharge charge && charge.getShooter() instanceof Player owner
@@ -93,25 +71,25 @@ public final class WeaponListener implements Listener {
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void maceDamage(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Player player) || plugin.getMaceAbilities().isInternalDamage(player)) return;
-        if (event.getFinalDamage() > 0 && plugin.getWeapons().isMace(player.getInventory().getItemInMainHand()) && plugin.getProtection().canTarget(player,event.getEntity())) {
-            Long landedAt=pendingAngelBeam.get(player.getUniqueId());
-            long beamWindow=plugin.getConfig().getLong("mace.angel-beam-window-ticks",100)*50L;
-            if(landedAt!=null && System.currentTimeMillis()-landedAt<=beamWindow) {
-                pendingAngelBeam.remove(player.getUniqueId());
-                if(plugin.maceEnabled("angel-beam")) plugin.getMaceAbilities().angelBeam(player);
-            } else if(landedAt!=null) pendingAngelBeam.remove(player.getUniqueId());
-            plugin.getMaceAbilities().onSuccessfulHit(player,event);
-        }
+        if (event.getFinalDamage() <= 0 || !plugin.getWeapons().isMace(player.getInventory().getItemInMainHand())
+                || !plugin.getProtection().canTarget(player,event.getEntity())) return;
+        plugin.getMaceAbilities().onSuccessfulHit(player,event);
+        double threshold = Math.max(0, plugin.getConfig().getDouble("mace.thunder-stick-minimum-damage", 12.0));
+        if (plugin.maceEnabled("thunder-stick") && event.getFinalDamage() >= threshold)
+            plugin.getMaceAbilities().thunderStick(player);
     }
 
     @EventHandler public void death(EntityDeathEvent event) {
         Player killer=event.getEntity().getKiller(); if (killer==null || !plugin.getProtection().canTarget(killer,event.getEntity())) return;
-        if (plugin.getWeapons().isMace(killer.getInventory().getItemInMainHand())) plugin.getMaceAbilities().healKill(killer);
+        if (plugin.getWeapons().isMace(killer.getInventory().getItemInMainHand())) {
+            plugin.getMaceAbilities().healKill(killer);
+            if (event.getEntity() instanceof Player) plugin.getMaceAbilities().onEligiblePlayerKill(killer);
+        }
         if ((plugin.getWeapons().isSpear(killer.getInventory().getItemInMainHand()) || plugin.getSpearAbilities().isThrowing(killer.getUniqueId())) && plugin.spearEnabled("lunge")) plugin.getSpearAbilities().onKill(killer);
     }
     @EventHandler public void join(PlayerJoinEvent event) { plugin.getAuraManager().start(event.getPlayer()); if(plugin.getConfig().getBoolean("resource-pack.send-on-join",true))plugin.getPackServer().send(event.getPlayer()); }
     @EventHandler public void quit(PlayerQuitEvent event) {
-        UUID id=event.getPlayer().getUniqueId(); plugin.getAuraManager().stop(id); plugin.getMaceAbilities().cleanupOwner(id); plugin.getSpearAbilities().clearPlayer(id); plugin.getCooldowns().clear(id); spearSwing.remove(id); fallPeaks.remove(id); pendingAngelBeam.remove(id);
+        UUID id=event.getPlayer().getUniqueId(); plugin.getAuraManager().stop(id); plugin.getMaceAbilities().cleanupOwner(id); plugin.getSpearAbilities().clearPlayer(id); plugin.getCooldowns().clear(id); spearSwing.remove(id);
     }
     @EventHandler public void deathPlayer(PlayerDeathEvent event) { plugin.getAuraManager().stop(event.getEntity().getUniqueId()); plugin.getSpearAbilities().clearPlayer(event.getEntity().getUniqueId()); }
     @EventHandler public void world(PlayerChangedWorldEvent event) { plugin.getSpearAbilities().clearPlayer(event.getPlayer().getUniqueId()); plugin.getAuraManager().stop(event.getPlayer().getUniqueId()); plugin.getAuraManager().start(event.getPlayer()); }
