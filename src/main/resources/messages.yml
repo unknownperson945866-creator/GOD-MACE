@@ -1,0 +1,5 @@
+prefix: '&8[&6GOD&fITEM&8] '
+no-permission: '&cYou do not have permission.'
+received: '&aLegendary weapon delivered.'
+cooldown: '&cAbility cooldown: &f%seconds%s'
+shadow-unsafe: '&cShadow cancelled: health payment would be fatal.'
