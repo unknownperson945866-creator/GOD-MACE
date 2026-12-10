@@ -51,8 +51,8 @@ The user previously marked these abilities and shared systems as gameplay PASS. 
 
 3. BUILD AND AUTOMATED VERIFICATION
 
-- GitHub Actions run: #36, ID 48631751218.
-- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631751218
+- GitHub Actions run: #38, ID 48631915734.
+- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631915734
 - Result: SUCCESS.
 - Runner: Temurin Java 21.0.13.1; Apache Maven 3.9.15.
 - Command: mvn -B -ntp clean package.
@@ -84,9 +84,9 @@ Complete source archive:
 - Included in the GitHub Actions artifact.
 
 GitHub Actions artifact:
-- Artifact ID: 16447697466
+- Artifact ID: 16448511646
 - Name: god-spear-mace-build
-- URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631751218/artifacts/16447697466
+- URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631915734/artifacts/16448511646
 - Contents: plugin JAR, complete source archive, generated resource-pack ZIP and this report.
 
 5. STATUS SUMMARY
@@ -102,7 +102,7 @@ GitHub Actions artifact:
 6. BRANCH SAFETY
 
 - All project changes are confined to full-rebuild.
-- Branch head when this report was prepared: b3f482f3efa52fb4441bc7737db173872416a288.
+- Branch head when this report was prepared: a76c1c4916046186dabebb9f5b9e67a10249bcb3.
 - main remains unchanged at a6971ad514a641a951d5175fd50b04b04df55405.
 - Workflow serializes release builds, creates reproducible archives and avoids failing a verified build merely because the branch advances during generated-pack publication. If a checkout becomes stale, the ZIP remains in the artifact and the outdated commit is skipped.
 
