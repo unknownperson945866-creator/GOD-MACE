@@ -56,6 +56,33 @@ jobs:
               assert required <= names, f"missing pack entries: {required - names}"
           print(f"Rebuilt resource pack from {len(files)} preserved source files")
           PY
+      - name: Validate resource-pack definitions, models and textures
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("src/main/resources/resources-pack")
+          meta = json.loads((root / "pack.mcmeta").read_text())
+          assert meta["pack"]["min_format"] == [75, 0]
+          assert meta["pack"]["max_format"] == [75, 0]
+          for item_id in ("god_mace", "god_spear"):
+              item_file = root / "assets/godspearmace/items" / f"{item_id}.json"
+              item = json.loads(item_file.read_text())
+              model_id = item["model"]["model"]
+              namespace, model_path = model_id.split(":", 1)
+              model_file = root / "assets" / namespace / "models" / f"{model_path}.json"
+              model = json.loads(model_file.read_text())
+              for texture in model.get("textures", {}).values():
+                  texture_ns, texture_path = texture.split(":", 1)
+                  texture_file = root / "assets" / texture_ns / "textures" / f"{texture_path}.png"
+                  assert texture_file.is_file(), f"missing texture: {texture_file}"
+                  assert texture_file.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n"), f"invalid PNG: {texture_file}"
+          weapon_source = Path("src/main/java/com/alex/godspearmace/item/WeaponItems.java").read_text()
+          assert 'new NamespacedKey("godspearmace", id)' in weapon_source
+          assert 'create(Material.MACE, "§6§lGOD MACE", "god_mace")' in weapon_source
+          assert 'create(Material.NETHERITE_SPEAR, "§c§lGOD SPEAR", "god_spear")' in weapon_source
+          print("1.21.11 item definitions, model references, texture files and item_model IDs: OK")
+          PY
       - name: Verify Maven version
         run: |
           mvn --version
