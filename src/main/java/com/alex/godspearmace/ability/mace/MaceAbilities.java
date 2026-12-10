@@ -24,6 +24,7 @@ public final class MaceAbilities {
     private final Set<UUID> angelActive = new HashSet<>();
     private final Set<UUID> lowHealthTriggered = new HashSet<>();
     private final Map<UUID, BukkitTask> angelTasks = new HashMap<>();
+    private final Map<UUID, BukkitTask> angelExpiryTasks = new HashMap<>();
     private final Set<UUID> groundBreakerLock = new HashSet<>();
     private final Set<UUID> internalDamage = new HashSet<>();
     private final Map<UUID, List<UUID>> guards = new HashMap<>();
@@ -105,12 +106,15 @@ public final class MaceAbilities {
             world.spawnParticle(Particle.WAX_ON, center, 8, .7, .85, .7, .01);
         }, 1L, Math.max(2, plugin.getConfig().getLong("mace.angel-aura.particle-period-ticks", 5)));
         angelTasks.put(id, task);
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> stopAngelAura(id), durationTicks);
+        BukkitTask expiry = plugin.getServer().getScheduler().runTaskLater(plugin, () -> stopAngelAura(id), durationTicks);
+        angelExpiryTasks.put(id, expiry);
         return true;
     }
     private void stopAngelAura(UUID id) {
         BukkitTask task = angelTasks.remove(id);
         if (task != null) task.cancel();
+        BukkitTask expiry = angelExpiryTasks.remove(id);
+        if (expiry != null && !expiry.isCancelled()) expiry.cancel();
         angelActive.remove(id);
     }
 
