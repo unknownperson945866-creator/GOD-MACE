@@ -37,6 +37,8 @@ public final class GodSpearMacePlugin extends JavaPlugin {
   try(InputStream stream=getResource("resources-pack.zip")){
    if(stream==null){getLogger().warning("Embedded resources-pack.zip is missing.");return;}
    Files.createDirectories(folder);
+   if(Files.exists(folder)){try(var paths=Files.walk(folder)){for(Path old:paths.sorted(java.util.Comparator.reverseOrder()).toList())Files.deleteIfExists(old);}}
+   Files.createDirectories(folder);
    try(ZipInputStream zip=new ZipInputStream(stream)){
     ZipEntry entry;
     while((entry=zip.getNextEntry())!=null){
