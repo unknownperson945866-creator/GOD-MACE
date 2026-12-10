@@ -1,0 +1,64 @@
+name: GOD SPEAR MACE build
+
+on:
+  push:
+    branches: [full-rebuild]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full-rebuild
+        uses: actions/checkout@v4
+        with:
+          ref: full-rebuild
+      - name: Set up Java 21 and Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify Maven version
+        run: |
+          mvn --version
+          java -version
+      - name: Build plugin and run tests
+        run: mvn -B -ntp clean package
+      - name: Verify plugin descriptor and JAR classes
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAR=target/god-spear-mace-1.0.0.jar
+          test -s "$JAR"
+          jar tf "$JAR" > target/jar-contents.txt
+          grep -Fx 'plugin.yml' target/jar-contents.txt
+          grep -Fx 'com/alex/godspearmace/GodSpearMacePlugin.class' target/jar-contents.txt
+          grep -Fx 'com/alex/godspearmace/ability/mace/MaceAbilities.class' target/jar-contents.txt
+          grep -Fx 'com/alex/godspearmace/ability/spear/SpearAbilities.class' target/jar-contents.txt
+          grep -Fx 'com/alex/godspearmace/listener/WeaponListener.class' target/jar-contents.txt
+          unzip -t "$JAR"
+          unzip -t src/main/resources/resources-pack.zip
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("src/main/resources/resources-pack.zip") as z:
+              assert z.testzip() is None
+              names=set(z.namelist())
+              required={"pack.mcmeta","assets/godspearmace/items/god_spear.json","assets/godspearmace/items/god_mace.json"}
+              missing=required-names
+              assert not missing, f"missing resource pack files: {missing}"
+          print("Embedded resource pack: OK")
+          PY
+      - name: Upload build deliverables
+        uses: actions/upload-artifact@v4
+        with:
+          name: god-spear-mace-build
+          if-no-files-found: error
+          path: |
+            target/god-spear-mace-1.0.0.jar
+            target/surefire-reports/**
+            src/main/resources/resources-pack.zip
+            BUILD-REPORT.txt
