@@ -17,7 +17,7 @@ GOD MACE
 3) Angel Beam: fall >=15 blocks arms it only after landing; next successful GOD MACE attack within configured 100-tick window triggers beam; eligible targets within 7 blocks take configured damage. Not an automatic landing blast.
 4) Thunder Stick: Shift + Left Click main-hand GOD MACE via Paper PlayerArmSwingEvent; lightning visuals (24 default strikes) and configurable damage within 20 blocks; shared target protection; shift-left block damage is cancelled.
 5) Ground Breaker: at least 3 distinct player victims within a configurable 60-tick attack window triggers shockwave damage/knockback; owner excluded; no cooldown (3-tick duplicate activation guard only).
-6) Divine Protection: 4/5/6/7 successful hits grant Strength II/III/IV/V; Speed and Regeneration scale progressively; chain resets after configured 50 ticks without a hit. The source never calls removePotionEffect and does not overwrite effects it does not own; plugin effects expire naturally, and a longer external refresh causes ownership tracking to be dropped.
+6) Divine Protection: 4/5/6/7 successful hits grant Strength II/III/IV/V; Speed and Regeneration scale progressively; chain resets after configured 50 ticks without a hit. The source never calls removePotionEffect and does not overwrite effects it does not own; plugin effects expire naturally, and an external refresh whose duration no longer matches the plugin grant causes ownership tracking to be dropped.
 7) Beyond: Shift + Right Click GOD MACE; costs 10 health (5 hearts), 300-second cooldown, 60-second duration, 20-block eligible-enemy radius, 2 Iron Golem guards per eligible enemy player. Guards carry owner PDC, retarget only eligible targets, and are cleaned up on expiry, owner quit and plugin disable.
 
 GOD SPEAR
@@ -40,7 +40,7 @@ GOD SPEAR
 - API documentation checks do not equal a complete compile or gameplay test.
 
 5. SOURCE-LEVEL VALIDATION
-- 11 source-level assertions passed for ability triggers, item identity, spear return, Shadow leases, command and inventory protections.
+- 12 source-level assertions passed for ability triggers, item identity, spear return, Shadow leases, command and inventory protections.
 - javac 21.0.12.1 parsing reported unresolved Bukkit/Paper symbols because Paper API is absent; no Java syntax-pattern diagnostics were found. This is NOT a successful compile.
 - All 6 YAML files parsed; all 4 resource-pack JSON files parsed.
 - Resource-pack ZIP: 8 entries; ZIP integrity passed.
