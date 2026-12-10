@@ -171,9 +171,6 @@ public final class WeaponListener implements Listener {
         String id=plugin.getWeapons().identity(event.getItem());
         for(ItemStack stack:event.getDestination().getContents()) if(id.equals(plugin.getWeapons().identity(stack))){event.setCancelled(true);return;}
     }
-    @EventHandler(ignoreCancelled=true) public void blockDamage(org.bukkit.event.block.BlockDamageEvent event) {
-        if(event.getPlayer().isSneaking() && plugin.getWeapons().isMace(event.getPlayer().getInventory().getItemInMainHand()) && plugin.maceEnabled("thunder-stick")) event.setCancelled(true);
-    }
     @EventHandler public void swapHands(PlayerSwapHandItemsEvent event) {
         String main=plugin.getWeapons().identity(event.getMainHandItem()),off=plugin.getWeapons().identity(event.getOffHandItem());
         if(main!=null && main.equals(off))event.setCancelled(true);
