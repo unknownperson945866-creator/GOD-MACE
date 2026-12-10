@@ -118,6 +118,25 @@ jobs:
               assert required <= names, f"missing embedded pack entries: {required - names}"
           print("Embedded resource pack inside plugin JAR: OK")
           PY
+      - name: Create complete Maven source archive
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          root = Path(".")
+          output = Path("target/god-spear-mace-source.zip")
+          with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+              for path in sorted(root.rglob("*")):
+                  if not path.is_file() or ".git" in path.parts or "target" in path.parts:
+                      continue
+                  archive.write(path, path.as_posix())
+          with ZipFile(output) as archive:
+              assert archive.testzip() is None
+              names = set(archive.namelist())
+              required = {"pom.xml", "README.md", "src/main/resources/plugin.yml", "src/main/resources/resources-pack.zip"}
+              assert required <= names, f"source archive missing: {required - names}"
+          print(f"Created source archive with {len(names)} project files")
+          PY
       - name: Commit regenerated pack to full-rebuild
         run: |
           git config user.name "github-actions[bot]"
@@ -134,6 +153,7 @@ jobs:
           if-no-files-found: error
           path: |
             target/god-spear-mace-1.0.0.jar
+            target/god-spear-mace-source.zip
             target/surefire-reports/**
             src/main/resources/resources-pack.zip
             BUILD-REPORT.txt
