@@ -75,7 +75,7 @@ public final class WeaponListener implements Listener {
                 || !plugin.getProtection().canTarget(player,event.getEntity())) return;
         plugin.getMaceAbilities().onSuccessfulHit(player,event);
         double threshold = Math.max(0, plugin.getConfig().getDouble("mace.thunder-stick-minimum-damage", 12.0));
-        if (plugin.maceEnabled("thunder-stick") && event.getFinalDamage() >= threshold)
+        if (plugin.maceEnabled("thunder-stick") && plugin.getConfig().getBoolean("mace.thunder-stick-enabled", true) && event.getFinalDamage() >= threshold)
             plugin.getMaceAbilities().thunderStick(player);
     }
 
@@ -83,8 +83,9 @@ public final class WeaponListener implements Listener {
         Player killer=event.getEntity().getKiller(); if (killer==null || !plugin.getProtection().canTarget(killer,event.getEntity())) return;
         if (plugin.getWeapons().isMace(killer.getInventory().getItemInMainHand())) {
             plugin.getMaceAbilities().healKill(killer);
-            if (event.getEntity() instanceof Player) plugin.getMaceAbilities().onEligiblePlayerKill(killer);
+
         }
+        if (event.getEntity() instanceof Player && (plugin.getWeapons().isMace(killer.getInventory().getItemInMainHand()) || plugin.getWeapons().isMace(killer.getInventory().getItemInOffHand()))) plugin.getMaceAbilities().onEligiblePlayerKill(killer);
         if ((plugin.getWeapons().isSpear(killer.getInventory().getItemInMainHand()) || plugin.getSpearAbilities().isThrowing(killer.getUniqueId())) && plugin.spearEnabled("lunge")) plugin.getSpearAbilities().onKill(killer);
     }
     @EventHandler public void join(PlayerJoinEvent event) { plugin.getAuraManager().start(event.getPlayer()); if(plugin.getConfig().getBoolean("resource-pack.send-on-join",true))plugin.getPackServer().send(event.getPlayer()); }
