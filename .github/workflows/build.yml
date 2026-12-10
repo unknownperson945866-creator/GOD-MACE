@@ -76,7 +76,7 @@ jobs:
                   texture_ns, texture_path = texture.split(":", 1)
                   texture_file = root / "assets" / texture_ns / "textures" / f"{texture_path}.png"
                   assert texture_file.is_file(), f"missing texture: {texture_file}"
-                  assert texture_file.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n"), f"invalid PNG: {texture_file}"
+                  assert texture_file.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), f"invalid PNG: {texture_file}"
           weapon_source = Path("src/main/java/com/alex/godspearmace/item/WeaponItems.java").read_text()
           assert 'new NamespacedKey("godspearmace", id)' in weapon_source
           assert 'create(Material.MACE, "§6§lGOD MACE", "god_mace")' in weapon_source
