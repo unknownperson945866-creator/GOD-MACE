@@ -139,12 +139,27 @@ jobs:
           PY
       - name: Commit regenerated pack to full-rebuild
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/main/resources/resources-pack.zip
           if ! git diff --cached --quiet; then
+            git fetch origin full-rebuild
+            base_sha="$(git rev-parse HEAD)"
+            remote_sha="$(git rev-parse FETCH_HEAD)"
+            if [ "$remote_sha" != "$base_sha" ]; then
+              echo "Branch advanced during this build; generated ZIP remains in the artifact and is not pushed from an outdated checkout."
+              exit 0
+            fi
             git commit -m "Regenerate embedded resource pack from source assets"
-            git push origin HEAD:full-rebuild
+            if ! git push origin HEAD:full-rebuild; then
+              git fetch origin full-rebuild
+              if git merge-base --is-ancestor "$base_sha" FETCH_HEAD; then
+                echo "Branch advanced during pack publication; keeping the verified build artifact and skipping the stale ZIP commit."
+              else
+                exit 1
+              fi
+            fi
           fi
       - name: Upload build deliverables
         uses: actions/upload-artifact@v4

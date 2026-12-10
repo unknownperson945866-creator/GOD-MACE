@@ -1,67 +1,113 @@
-GOD SPEAR MACE — FINAL BUILD AND RESOURCE-PACK RELEASE REPORT
-Validation date: 2026-12-10
+GOD SPEAR MACE — GAMEPLAY UPDATE AND BUILD REPORT
+Report date: 2026-12-11
 Repository: unknownperson945866-creator/GOD-MACE
-Release branch: full-rebuild
-Target: Paper 1.21.11 / Java 21 / Maven
+Working branch: full-rebuild
+Target: Paper 1.21.11 / Java 21 / Maven 3.9+
 
-1. RESOURCE-PACK DEFECT AND SOURCE INSPECTION
-- Inspected the actual source directory: src/main/resources/resources-pack/.
-- It contains 8 files: README.md, pack.mcmeta, two item-definition JSON files, two item-model JSON files, and two PNG textures.
-- The invalid object was the previously stored binary resources-pack.zip, not the source directory. The reliable repair was to regenerate the ZIP from the preserved source directory rather than trying to repair the old archive in place.
-- The workflow now creates a fresh ZIP with relative paths rooted at the pack directory, validates it, and embeds it in the Maven output.
-- The exact low-level corruption mechanism of the old ZIP (for example, truncation versus malformed central directory) was not independently established; this report does not guess at it.
-- No Java ability implementation was rewritten.
+1. IMPLEMENTED CHANGES
 
-2. REBUILT RESOURCE PACK
-- Source files: 8.
-- ZIP entries: 8.
-- Required files present: pack.mcmeta; assets/godspearmace/items/god_mace.json; assets/godspearmace/items/god_spear.json; both item model JSON files; both item texture PNG files.
-- ZIP integrity: PASS (testzip/unzip validation).
-- pack.mcmeta and all JSON files parsed successfully.
-- Pack size: 2,188 bytes.
-- SHA-1: e6d1caf4df73099db1b07055f7c3abe671ad76f6.
-- SHA-256: ef095c0f9d6815b7788acfde727cccc6a364ca3d26d5b69d701b3820d31abfe8.
-- The regenerated resources-pack.zip was committed to full-rebuild by the build workflow (commit e116b7ab29da58cbaeacced4dc396bb793d59ddc).
+ANGEL AURA (replaces Angel Beam)
+- IMPLEMENTED: Removed the Angel Beam fall-distance/next-hit activation path and obsolete Angel Beam configuration.
+- IMPLEMENTED: Angel Aura activates independently at or below 6.0 health points (3 hearts), or after 5 eligible player kills while the GOD MACE is held.
+- IMPLEMENTED: Kill progression is saved to angel-aura-progress.yml and survives player reconnects, deaths and server restarts. Progress resets after a successful aura activation.
+- IMPLEMENTED: Default duration 10 seconds; Strength V, Speed V, Jump Boost V, Regeneration V and Resistance V; configurable healing burst (default 8 health points), cooldown (default 180 seconds), effects, levels, durations, sound and particles.
+- IMPLEMENTED: Existing potion effects are not overwritten. If an effect is already active, Angel Aura leaves that effect untouched.
+- IMPLEMENTED: Prevents concurrent aura activations and latches the low-health trigger until health recovers above the reset threshold. Aura particle and expiry tasks are cancelled on cleanup.
+- COMPILED: Included in the successful Java 21 build.
+- NOT TESTED: Live low-health and five-player-kill activation, potion timing, cooldown and reconnect behavior on a Paper server.
 
-3. BUILD
-- Successful GitHub Actions run: 48607801047.
-- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48607801047
+THUNDER STICK
+- IMPLEMENTED: Removed Shift + Left Click activation. It now triggers from an uncancelled successful GOD MACE damage event when final damage reaches the configurable threshold (default 12.0).
+- IMPLEMENTED: Uses final event damage, owner/team/target-protection filtering, configurable enabled state, radius (default 20), lightning damage, cooldown and target categories. A one-tick trigger lock plus cooldown prevents duplicate activations from a single multi-event attack.
+- IMPLEMENTED: Owner is excluded by the shared target-protection service.
+- COMPILED: Included in the successful Java 21 build.
+- NOT TESTED: Live combat threshold, cancelled-hit, target-category and cooldown behavior.
+
+SHADOW
+- IMPLEMENTED: Kept Shift + Right Click activation, 12-block radius, 19-second duration, 30-second cooldown, 12-health cost, Blindness and Nausea.
+- IMPLEMENTED: Replaced multi-layer arbitrary air replacement with ground-level placement above verified solid ground. Only air cells are eligible.
+- IMPLEMENTED: Checks a full two-block-high bounding volume against nearby entities, maintains player clearance, and leaves four radial escape corridors open.
+- IMPLEMENTED: Tracks per-owner temporary cells, supports overlapping leases, restores only still-owned SCULK cells, preserves player-modified cells, and releases chunk tickets on expiry, death, quit, world change and shutdown.
+- COMPILED: Included in the successful Java 21 build.
+- NOT TESTED: Live multi-player placement, pathing, overlap, terrain protection and restoration behavior.
+
+RESOURCE PACK
+- IMPLEMENTED: Confirmed the item definitions use the 1.21.11 item-model layout and the item_model IDs assigned by WeaponItems.java: godspearmace:god_mace and godspearmace:god_spear.
+- IMPLEMENTED: Confirmed both item definitions resolve to the expected model JSON files and both model texture references resolve to existing PNG files.
+- IMPLEMENTED: Pack format is 75. The ZIP is regenerated from the eight preserved source files with pack.mcmeta at the archive root.
+- IMPLEMENTED: Plugin extracts the embedded pack after clearing stale extracted assets, regenerates the hosted ZIP, calculates SHA-1, serves /pack.zip with HTTP headers, and sends the URL/hash to clients when resource-pack.public-url is configured.
+- IMPORTANT CONFIGURATION: resource-pack.public-url remains blank by default. Set it to a publicly reachable HTTP(S) URL pointing to this server's /pack.zip endpoint. Without that URL the pack is generated and hosted locally, but the plugin does not send a client download request.
+- AUTOMATED TESTED: CI parsed pack metadata and JSON, validated item-model IDs, model references, texture paths and PNG signatures, checked ZIP integrity/root entries, and verified the embedded pack matches the generated ZIP byte-for-byte.
+- NOT TESTED: Live HTTP reachability from an external Minecraft client, pack acceptance and in-game texture appearance.
+
+2. PRESERVED FEATURES
+
+The following Java ability implementations were not rewritten:
+- GOD MACE: Wind Charge, Healing per Kill, Ground Breaker, Divine Protection and Beyond.
+- GOD SPEAR: Lunge, Thunder Dash and Spear Throw.
+- Shared inventory protection, GUI, commands, item identity/PDC handling and existing cooldown infrastructure.
+
+The user previously marked these abilities and shared systems as gameplay PASS. They were not re-run in a live server during this update; their current status for this update is NOT TESTED.
+
+3. BUILD AND AUTOMATED VERIFICATION
+
+- GitHub Actions run: #30, ID 48630888153.
+- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48630888153
+- Result: SUCCESS.
 - Runner: Temurin Java 21.0.13.1; Apache Maven 3.9.15.
-- Command: mvn -B -ntp clean package (equivalent clean package build).
-- Result: BUILD SUCCESS.
-- 12 Java source files compiled with Java release 21; no Java/Paper API compilation errors.
-- The build ran against the freshly regenerated pack before packaging.
-
-4. FINAL PLUGIN JAR
-- File: god-spear-mace-1.0.0.jar.
-- Size: 71,537 bytes.
-- SHA-256: 2d2bc07ed0e61577a60ef6fb82447a3c6432a50716a13ed472858a61b32337ea.
-- JAR ZIP integrity: PASS.
-- plugin.yml, plugin main class, mace/spear ability classes, listener, command, target protection class and resources-pack.zip are present.
-- plugin.yml was parsed from the JAR: main=com.alex.godspearmace.GodSpearMacePlugin; api-version=1.21.11; command=goditem.
-- The embedded resources-pack.zip was extracted and verified independently.
-- Embedded pack bytes exactly match the separately delivered pack; SHA-1 matches e6d1caf4df73099db1b07055f7c3abe671ad76f6.
-
-5. AUTOMATED CHECKS AND LIMITATIONS
-- Maven build/compilation: PASS.
+- Command: mvn -B -ntp clean package.
+- Compilation: 12 Java source files compiled with javac release 21.
+- Maven Surefire: "No tests to run"; no unit-test source files were present.
+- Plugin descriptor and required classes: verified in the JAR.
 - Plugin JAR ZIP integrity: PASS.
-- Required JAR entries and plugin descriptor: PASS.
-- Resource-pack ZIP integrity, required entries and JSON parsing: PASS.
-- Embedded pack equality with delivered pack: PASS.
-- Maven Surefire: "No tests to run"; no unit-test sources exist, so automated unit tests were not run.
-- Live Paper 1.21.11 gameplay testing: NOT PERFORMED. No live gameplay or runtime integration success is claimed.
+- Resource-pack source ZIP integrity and required entries: PASS.
+- Embedded resource-pack ZIP: PASS; byte-for-byte equal to the generated pack.
+- Item definition/model/texture validation: PASS.
+- Complete source archive: created and ZIP integrity checked; 32 project files included.
 
-6. ARTIFACT
-- GitHub Actions artifact ID: 16435146928.
-- Artifact name: god-spear-mace-build.
-- Artifact SHA-256: 5a6553b9d6552189210aba49945efa95f860b07bd46263f60c66fdb931851f02.
-- Artifact URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48607801047/artifacts/16435146928
-- Local release deliverables: god-spear-mace-1.0.0.jar, god-spear-mace-pack.zip and GOD-SPEAR-MACE-source-final.zip.
+4. VERIFIED DELIVERABLES
 
-7. BRANCH SAFETY
-- Changes and regenerated ZIP were committed only to full-rebuild.
-- Latest branch head at report preparation: e116b7ab29da58cbaeacced4dc396bb793d59ddc.
-- main was not modified or overwritten.
+Plugin JAR:
+- File: god-spear-mace-1.0.0.jar
+- Size: 75,942 bytes
+- SHA-256: c261b10d1e7566ea3415ae07fe8fd6adf790f76a3b6893f9b4f900bb876e3fd5
 
-FINAL STATUS
-The invalid stored resource-pack archive was replaced by a fresh ZIP generated from the 8 preserved source files. The regenerated pack passed integrity and content checks, was embedded byte-for-byte in the plugin JAR, and the Java 21 / Maven 3.9.15 clean package build succeeded. JAR and resource-pack artifact checks passed. Unit tests were unavailable and live Paper gameplay testing remains outstanding.
+Resource pack:
+- File: resources-pack.zip
+- Size: 2,473 bytes
+- Entries: 8
+- SHA-1: dc206a30eb2cc2319ec284ad04854c87af753545
+- SHA-256: c5cc99cfb4a1a76362ae03694fe685cf92664075598b0308d50308347193ba2c
+
+Complete source archive:
+- File: god-spear-mace-source.zip
+- Size: 38,137 bytes
+- Project files: 32
+- SHA-256: ebeaf653f2f7c276b8755627ba24266bfd974a399790c0083eabc93c55bc3bcb
+
+GitHub Actions artifact:
+- Artifact ID: 16448300780
+- Name: god-spear-mace-build
+- Artifact ZIP SHA-256: b22e4bb67e2c7b0fd739516fd052c022ccf2f98a52f274f9e2f08e5d6715f368
+- URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48630888153/artifacts/16448300780
+- Contents: plugin JAR, complete source archive, generated resource-pack ZIP and this report.
+
+5. STATUS SUMMARY
+
+- Angel Aura: IMPLEMENTED, COMPILED; gameplay NOT TESTED.
+- Thunder Stick: IMPLEMENTED, COMPILED; gameplay NOT TESTED.
+- Shadow: IMPLEMENTED, COMPILED; gameplay NOT TESTED.
+- Resource pack structure and embedding: AUTOMATED TESTED; in-game appearance NOT TESTED.
+- Existing previously passed abilities: PRESERVED; NOT TESTED again in this update.
+- Live Paper 1.21.11 server testing: NOT PERFORMED.
+- External resource-pack HTTP/client testing: NOT PERFORMED.
+
+6. BRANCH SAFETY
+
+- All project changes are confined to full-rebuild.
+- Branch head when this report was prepared: b753ec0bb214e3ed0d8c655e3056ad21a1e05ab3.
+- main remains unchanged at a6971ad514a641a951d5175fd50b04b04df55405.
+- Workflow now avoids failing a verified build merely because the branch advances during generated-pack publication; it skips publishing a stale ZIP commit while retaining the build artifact.
+
+FINAL LIMITATION
+The plugin compiles and the resource-pack files and embedded archive pass automated checks. This is not a claim of complete gameplay completion: Angel Aura, Thunder Stick, Shadow, the preserved abilities, external resource-pack delivery and visible in-game textures still require live Paper 1.21.11 testing.
