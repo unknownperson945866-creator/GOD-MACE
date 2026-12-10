@@ -36,7 +36,7 @@ Requires JDK 21, Maven 3.9+ and access to the Paper Maven repository:
 mvn -B -ntp clean package
 ```
 
-Output: `target/god-spear-mace-1.0.0.jar`.
+Output: `target/god-spear-mace-1.0.0.jar`. Copy the JAR into the Paper server's `plugins/` directory and restart the server; back up the existing plugin data folder before upgrading.
 
 The GitHub Actions build artifact includes the plugin JAR, regenerated resource-pack ZIP, complete Maven source archive and build report. The source archive contains the Maven project, Java sources, configuration, resource-pack source assets and CI workflow. See [BUILD-REPORT.txt](BUILD-REPORT.txt) for verified build results and remaining test limitations.
 
