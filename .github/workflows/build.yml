@@ -125,7 +125,7 @@ jobs:
           assert "throwSpear" not in spear_ability and "ThrowState" not in spear_ability
           spear_config = Path("src/main/resources/config.yml").read_text()
           ability_config = Path("src/main/resources/spear.yml").read_text()
-          assert "shower-radius: 10.0" in spear_config and "shower-spear-count: 12" in spear_config
+          assert "shower-radius: 10.0" in spear_config and "shower-spear-count: 15" in spear_config
           assert "shower-duration-seconds: 3" in spear_config and "shower-cooldown-seconds: 30" in spear_config
           assert "shower-main-spear-scale: 3.0" in spear_config and "shower-return-duration-ticks: 12" in spear_config
           assert "spear-shower: true" in ability_config and "spear-throw" not in ability_config
