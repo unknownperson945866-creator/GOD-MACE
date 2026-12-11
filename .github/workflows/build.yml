@@ -178,7 +178,7 @@ jobs:
           assert "spear-shower: true" in ability_config and "spear-throw" not in ability_config
           report = Path("BUILD-REPORT.txt").read_text()
           assert "Live Paper 1.21.11 gameplay: NOT TESTED" in report
-          assert "Build #110: PASS" in report
+          assert "GitHub Actions build: #110" in report
           # Keep this check independent of any live gameplay assertion: source builds are not gameplay tests.
           print("Gameplay verification status is explicitly reported: NOT TESTED")
           print("1.21.11 item definitions, 3D spear model, SPEAR SHOWER, protection and config checks: OK")
