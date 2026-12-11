@@ -136,7 +136,11 @@ public final class WeaponItems {
         if (item == null || !item.hasItemMeta()) return null;
         return item.getItemMeta().getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
     }
-    public boolean isMace(ItemStack item) { return "god_mace".equals(identity(item)); }
-    public boolean isSpear(ItemStack item) { return "god_spear".equals(identity(item)); }
+    public boolean isMace(ItemStack item) {
+        return item != null && item.getType() == Material.MACE && "god_mace".equals(identity(item));
+    }
+    public boolean isSpear(ItemStack item) {
+        return item != null && item.getType() == Material.NETHERITE_SPEAR && "god_spear".equals(identity(item));
+    }
     public boolean isGodWeapon(ItemStack item) { return isMace(item) || isSpear(item); }
 }
