@@ -84,10 +84,10 @@ PART 7 — TRANSFER, PICKUP AND HOLDER CLEANUP
 
 4. BUILD AND AUTOMATED VERIFICATION
 
-- GitHub Actions build: #110
-- Run ID: 48784097330
-- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784097330
-- Source commit: 7e69b8c58d86b9bc028923fa3ed287bb13e02a5d
+- Build #114: PASS
+- GitHub Actions run ID: 48784677681
+- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784677681
+- Source commit: fb6177a90505d7ab503df412d124887969444ad7
 - Result: SUCCESS
 - Runner: Temurin Java 21.0.13.1
 - Maven: 3.9.15
@@ -102,13 +102,12 @@ PART 7 — TRANSFER, PICKUP AND HOLDER CLEANUP
 - Required plugin descriptor and classes: present.
 - Complete source archive: 34 project files; ZIP integrity PASS.
 - Full build artifact ZIP integrity: PASS.
-
 5. VERIFIED DELIVERABLES
 
 Plugin JAR:
 - File: god-spear-mace-1.0.0.jar
-- Size: 96,150 bytes
-- SHA-256: c05823d1ec6cd0250c5b4940bb73a29a5c01ab1ee0a873c907999904cca79e98
+- Size: 96,530 bytes
+- SHA-256: 5da9f212e9b3e87e35eebe092b0d95acd53556cc25a90017f2184ede00571011
 
 Resource pack:
 - File: resources-pack.zip
@@ -117,18 +116,17 @@ Resource pack:
 
 Complete source archive:
 - File: god-spear-mace-source.zip
-- Size: 56,962 bytes
+- Size: 58,540 bytes
 - Project files: 34
-- SHA-256: d32c004635d786fa2ef4fe1e4e59a886d773dba6d49ce013614e90fb484be111
+- SHA-256: 3bc2aa0755f6ef4dac2f5cfee6aacb24ff86c4551e3c798883a9a457242a4bbc
 
 Build bundle:
-- File: build-110-artifact.zip
-- Size: 152,056 bytes
-- SHA-256: 07560789ee9d1b2b0e9c1d83864bece30e79dbb79da2558cb008c9443dce617b
-- GitHub Actions artifact ID: 16521304693
-- Artifact URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784097330/artifacts/16521304693
+- File: build-114-artifact.zip
+- Size: 155,320 bytes
+- SHA-256: 3d5ff204d9916bb56fd578246f053419347b2693afc9366a0430e3f78e24c5e2
+- GitHub Actions artifact ID: 16522478337
+- Artifact URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784677681/artifacts/16522478337
 - Contents: plugin JAR, source archive, resource pack, Surefire test reports and this build report.
-
 6. GAMEPLAY VERIFICATION STATUS
 
 - Wind Burst native smash activation, including new and previously issued items: NOT TESTED.
@@ -142,6 +140,6 @@ Build bundle:
 7. BRANCH SAFETY
 
 - All source changes are confined to full-rebuild.
-- Build #110 source commit: 7e69b8c58d86b9bc028923fa3ed287bb13e02a5d.
+- Build #114 source commit: fb6177a90505d7ab503df412d124887969444ad7.
 - main was not modified.
 - Live Paper 1.21.11 testing was not available in this execution environment. Install the artifact on a test server and run the pending cases before treating gameplay behavior as PASS.
