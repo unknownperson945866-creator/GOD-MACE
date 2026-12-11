@@ -12,6 +12,12 @@ public final class SpearCollision {
      * complete segment [start,end] intersects {@code box}; infinity means miss.
      * Uses a three-axis slab test, including zero-length and parallel segments.
      */
+    /** True only for a finite entity intersection occurring before any block impact. */
+    public static boolean targetBeforeBlock(double targetDistance, double blockDistance) {
+        return Double.isFinite(targetDistance) && targetDistance >= 0.0
+                && targetDistance <= blockDistance + 0.015;
+    }
+
     public static double segmentAabbEntryDistance(BoundingBox box, Vector start, Vector end) {
         if (box == null || start == null || end == null) return Double.POSITIVE_INFINITY;
         Vector delta = end.clone().subtract(start);

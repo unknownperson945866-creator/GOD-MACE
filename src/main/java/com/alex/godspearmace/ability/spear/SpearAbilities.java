@@ -449,7 +449,9 @@ public final class SpearAbilities {
             double targetDistance = Double.POSITIVE_INFINITY;
             if (assignedTarget != null) {
                 targetDistance = segmentHitDistance(sweptTargetBox, startVector, endVector);
-                if (targetDistance <= blockDistance + 0.015) hitTarget = assignedTarget;
+                // Infinity must never count as a collision: otherwise a missed
+                // target and a clear block ray both compare as Infinity <= Infinity.
+                if (SpearCollision.targetBeforeBlock(targetDistance, blockDistance)) hitTarget = assignedTarget;
             } else {
                 BoundingBox broadPhase = new BoundingBox(
                         Math.min(startVector.getX(), endVector.getX()) - .75,
@@ -476,15 +478,19 @@ public final class SpearAbilities {
 
             if (hitTarget != null) {
                 UUID targetId = hitTarget.getUniqueId();
-                if (state.damagedTargets.add(targetId)
+                boolean damageRegistered = state.damagedTargets.add(targetId)
                         && hitTarget.isValid() && !hitTarget.isDead()
                         && hitTarget.getWorld() == state.world
-                        && plugin.getProtection().canTarget(owner, hitTarget)) {
-                    plugin.getMaceAbilities().applyAbilityDamage(owner, hitTarget, damage);
+                        && plugin.getProtection().canTarget(owner, hitTarget)
+                        && plugin.getMaceAbilities().applyAbilityDamage(owner, hitTarget, damage);
+                if (damageRegistered) {
+                    Location hit = hitTarget.getLocation().clone().add(0,
+                            Math.max(.5, hitTarget.getHeight() * .55), 0);
+                    impactShowerSpear(state, hit);
+                } else {
+                    plugin.getLogger().fine("SPEAR SHOWER collision did not register damage for " + targetId
+                            + " (cancelled, shielded, protected, or no health/absorption change).");
                 }
-                Location hit = hitTarget.getLocation().clone().add(0,
-                        Math.max(.5, hitTarget.getHeight() * .55), 0);
-                impactShowerSpear(state, hit);
                 display.remove();
                 iterator.remove();
                 continue;

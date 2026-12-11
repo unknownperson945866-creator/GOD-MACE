@@ -36,6 +36,26 @@ class SpearCollisionTest {
     }
 
     @Test
+    void doesNotTreatTwoInfiniteDistancesAsAHit() {
+        assertFalse(SpearCollision.targetBeforeBlock(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY));
+    }
+
+    @Test
+    void targetWinsWhenItsIntersectionPrecedesBlockImpact() {
+        assertTrue(SpearCollision.targetBeforeBlock(1.0, 2.0));
+    }
+
+    @Test
+    void wallWinsWhenItPrecedesTargetIntersection() {
+        assertFalse(SpearCollision.targetBeforeBlock(2.0, 1.0));
+    }
+
+    @Test
+    void exactTargetIntersectionIsAllowedWhenNoBlockIsHit() {
+        assertTrue(SpearCollision.targetBeforeBlock(1.0, Double.POSITIVE_INFINITY));
+    }
+
+    @Test
     void detectsTargetMovementAcrossTheSpearPathUsingSweptBounds() {
         BoundingBox previous = new BoundingBox(1, 0, -0.5, 1.6, 1.8, 0.5);
         BoundingBox current = new BoundingBox(2, 0, -0.5, 2.6, 1.8, 0.5);
