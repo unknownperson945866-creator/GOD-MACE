@@ -33,6 +33,7 @@ public final class SpearAbilities {
     private static final String THROW_OWNER_KEY = "spear_throw_owner";
     private static final class ThrowState {
         final UUID owner; final UUID displayEntity; final ItemStack stack; Location lastLocation; BukkitRunnable task;
+        boolean ticketHeld; World ticketWorld; int ticketX; int ticketZ;
         ThrowState(UUID owner, UUID displayEntity, ItemStack stack, Location lastLocation) {
             this.owner=owner; this.displayEntity=displayEntity; this.stack=stack.clone(); this.lastLocation=lastLocation.clone();
         }
