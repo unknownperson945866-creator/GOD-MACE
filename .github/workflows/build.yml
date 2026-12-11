@@ -79,6 +79,11 @@ jobs:
               namespace, model_path = model_id.split(":", 1)
               model_file = root / "assets" / namespace / "models" / f"{model_path}.json"
               model = json.loads(model_file.read_text())
+              if item_id == "god_spear":
+                  elements = model.get("elements", [])
+                  assert len(elements) >= 6, "GOD SPEAR must use multi-element 3D geometry"
+                  assert max(element["to"][1] for element in elements) >= 16, "GOD SPEAR tip geometry is missing"
+                  assert all("faces" in element for element in elements), "GOD SPEAR geometry has incomplete faces"
               for texture in model.get("textures", {}).values():
                   texture_ns, texture_path = texture.split(":", 1)
                   texture_file = root / "assets" / texture_ns / "textures" / f"{texture_path}.png"
@@ -88,7 +93,11 @@ jobs:
           assert 'new NamespacedKey("godspearmace", id)' in weapon_source
           assert 'create(Material.MACE, "§6§lGOD MACE", "god_mace")' in weapon_source
           assert 'create(Material.NETHERITE_SPEAR, "§c§lGOD SPEAR", "god_spear")' in weapon_source
-          print("1.21.11 item definitions, model references, texture files and item_model IDs: OK")
+          spear_ability = Path("src/main/java/com/alex/godspearmace/ability/spear/SpearAbilities.java").read_text()
+          assert "ItemDisplay" in spear_ability and "setTransformation" in spear_ability
+          assert "rotationTo(0, 1, 0" in spear_ability and "setInterpolationDuration(2)" in spear_ability
+          assert "releaseTicks < 5" in spear_ability and "targetLine" in spear_ability
+          print("1.21.11 item definitions, 3D spear geometry, flight pose and throw source checks: OK")
           PY
       - name: Verify Maven version
         run: |
