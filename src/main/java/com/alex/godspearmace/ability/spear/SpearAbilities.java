@@ -233,7 +233,7 @@ public final class SpearAbilities {
             }
         };
         state.task.runTaskTimer(plugin, 1L, 1L);
-        player.getWorld().playSound(start, Sound.ITEM_TRIDENT_THROW, .7f, 1.35f);
+        player.getWorld().playSound(start, Sound.ENTITY_ARROW_SHOOT, .7f, 1.35f);
         player.getWorld().spawnParticle(Particle.SWEEP_ATTACK, start, 1, 0, 0, 0, 0);
     }
 
