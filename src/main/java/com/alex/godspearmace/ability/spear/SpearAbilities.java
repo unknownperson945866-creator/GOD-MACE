@@ -346,10 +346,9 @@ public final class SpearAbilities {
                 double z = state.center.getZ() + Math.sin(angle) * distance;
                 landing = safeGround(state.world, x, z, state.center.getBlockY());
             }
-            if (landing == null) {
-                plugin.getLogger().fine("SPEAR SHOWER could not find a safe landing surface for bonus spear " + (state.nextSpear + 1));
-                return;
-            }
+            // If the sampled columns are obstructed or unloaded, keep the bonus
+            // spear inside the configured area by launching above the area centre.
+            if (landing == null) landing = state.center.clone();
             spawn = landing.clone().add(0, height, 0);
         }
 
@@ -415,7 +414,9 @@ public final class SpearAbilities {
                 assignedTarget = target;
                 BoundingBox currentBox = target.getBoundingBox().clone();
                 if (spear.lastTargetBox == null) spear.lastTargetBox = currentBox.clone();
-                sweptTargetBox = spear.lastTargetBox.clone().union(currentBox).expand(.20);
+                // Include both the previous and current hitboxes; the union is the
+                // swept volume occupied by a moving target during this server tick.
+                sweptTargetBox = spear.lastTargetBox.clone().union(currentBox).expand(.35);
                 spear.targetHeightOffset -= speed;
                 next = new Location(state.world, currentBox.getCenterX(),
                         currentBox.getMaxY() + spear.targetHeightOffset, currentBox.getCenterZ());
@@ -429,7 +430,7 @@ public final class SpearAbilities {
             double blockDistance = Double.POSITIVE_INFINITY;
             if (movementLength > 1.0E-7) {
                 RayTraceResult blockHit = state.world.rayTraceBlocks(previous, movement.clone().normalize(),
-                        movementLength, FluidCollisionMode.ALWAYS, true);
+                        movementLength, FluidCollisionMode.NEVER, true);
                 if (blockHit != null) blockDistance = startVector.distance(blockHit.getHitPosition());
             }
 
@@ -453,7 +454,7 @@ public final class SpearAbilities {
                             || state.damagedTargets.contains(target.getUniqueId())
                             || target.getLocation().distanceSquared(state.center) > state.radius * state.radius
                             || !plugin.getProtection().canTarget(owner, target)) continue;
-                    double candidateDistance = segmentHitDistance(target.getBoundingBox().clone().expand(.15),
+                    double candidateDistance = segmentHitDistance(target.getBoundingBox().clone().expand(.35),
                             startVector, endVector);
                     if (candidateDistance < targetDistance && candidateDistance <= blockDistance + 0.015) {
                         targetDistance = candidateDistance;
@@ -492,15 +493,40 @@ public final class SpearAbilities {
         }
     }
 
-    /** Distance from a complete movement segment to an AABB, or infinity if it misses. */
+    /**
+     * Exact slab intersection for the complete spear movement segment and an AABB.
+     * Unlike a point-nearby scan, this detects thin/fast crossings between server ticks.
+     * Returns distance from segment start to first intersection, or infinity on a miss.
+     */
     private double segmentHitDistance(BoundingBox box, Vector start, Vector end) {
         if (box == null) return Double.POSITIVE_INFINITY;
-        if (box.contains(start)) return 0.0;
         Vector delta = end.clone().subtract(start);
         double length = delta.length();
-        if (length <= 1.0E-7) return box.contains(end) ? 0.0 : Double.POSITIVE_INFINITY;
-        RayTraceResult hit = box.rayTrace(start, delta.clone().normalize(), length);
-        return hit == null ? Double.POSITIVE_INFINITY : start.distance(hit.getHitPosition());
+        if (length <= 1.0E-7) return box.contains(start) ? 0.0 : Double.POSITIVE_INFINITY;
+        double tMin = 0.0;
+        double tMax = 1.0;
+        double[] origin = {start.getX(), start.getY(), start.getZ()};
+        double[] direction = {delta.getX(), delta.getY(), delta.getZ()};
+        double[] minimum = {box.getMinX(), box.getMinY(), box.getMinZ()};
+        double[] maximum = {box.getMaxX(), box.getMaxY(), box.getMaxZ()};
+        for (int axis = 0; axis < 3; axis++) {
+            if (Math.abs(direction[axis]) < 1.0E-9) {
+                if (origin[axis] < minimum[axis] || origin[axis] > maximum[axis])
+                    return Double.POSITIVE_INFINITY;
+                continue;
+            }
+            double near = (minimum[axis] - origin[axis]) / direction[axis];
+            double far = (maximum[axis] - origin[axis]) / direction[axis];
+            if (near > far) {
+                double swap = near;
+                near = far;
+                far = swap;
+            }
+            tMin = Math.max(tMin, near);
+            tMax = Math.min(tMax, far);
+            if (tMin > tMax) return Double.POSITIVE_INFINITY;
+        }
+        return tMin <= 1.0 ? tMin * length : Double.POSITIVE_INFINITY;
     }
 
     private void impactShowerSpear(ShowerState state, Location at) {
@@ -589,7 +615,15 @@ public final class SpearAbilities {
             state.mainDisplayId = null;
         }
         Player owner = Bukkit.getPlayer(state.owner);
-        if (owner != null && owner.isOnline()) restoreOriginalWeapon(state, owner);
+        if (owner != null && owner.isOnline()) {
+            restoreOriginalWeapon(state, owner);
+        } else if (!state.weaponRestored && state.originalWeapon != null) {
+            // Never lose the escrowed real weapon if its wielder disconnects mid-animation.
+            ItemStack recovered = state.originalWeapon.clone();
+            state.originalWeapon = null;
+            state.weaponRestored = true;
+            if (state.world != null) state.world.dropItemNaturally(state.center, recovered);
+        }
         for (UUID targetId : new HashSet<>(state.slowedTargets)) removeOwnedSlowness(state, targetId);
         showersByOwner.remove(state.owner, state);
     }
@@ -707,6 +741,16 @@ public final class SpearAbilities {
     public void onKill(Player killer) {
         int max = plugin.getConfig().getInt("spear.lunge-max-level", 10);
         if (level(killer) < max) { levels.put(killer.getUniqueId(), level(killer)+1); killer.sendMessage("§cGOD SPEAR Lunge Level: §f"+level(killer)+"/"+max); save(); }
+    }
+
+    /** Clear temporary spear ownership effects when the player no longer holds GOD SPEAR. */
+    public void releaseIfNotHeld(Player player) {
+        if (player == null || !player.isOnline()) return;
+        if (plugin.getWeapons().isSpear(player.getInventory().getItemInMainHand())
+                || plugin.getWeapons().isSpear(player.getInventory().getItemInOffHand())) return;
+        // The real weapon is escrowed during its own shower; let that animation finish.
+        if (showersByOwner.containsKey(player.getUniqueId())) return;
+        clearPlayer(player.getUniqueId());
     }
 
     public void clearPlayer(UUID id) { clearPlayer(id, null); }
