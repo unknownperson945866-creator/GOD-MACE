@@ -158,7 +158,7 @@ public final class SpearAbilities {
                     Location release = start.clone().add(direction.clone().multiply(releaseTicks * .22));
                     state.lastLocation = release.clone();
                     spear.teleport(release);
-                    setSpearPose(spear, direction, roll, .55 + releaseTicks * .15);
+                    setSpearPose(spear, direction, roll, .55f + releaseTicks * .15f);
                     roll += .12;
                     return;
                 }
@@ -192,7 +192,7 @@ public final class SpearAbilities {
                             break;
                         }
                     }
-                    setSpearPose(spear, direction, roll, 1.0);
+                    setSpearPose(spear, direction, roll, 1.0f);
                 } else {
                     Vector toOwner = owner.getEyeLocation().toVector().subtract(spear.getLocation().toVector());
                     if (toOwner.length() <= 1.15) {
