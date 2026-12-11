@@ -78,9 +78,24 @@ public final class WeaponListener implements Listener {
         if (event.getFinalDamage() <= 0 || !plugin.getWeapons().isMace(player.getInventory().getItemInMainHand())
                 || !plugin.getProtection().canTarget(player,event.getEntity())) return;
         plugin.getMaceAbilities().onSuccessfulHit(player,event);
-        double threshold = Math.max(0, plugin.getConfig().getDouble("mace.thunder-stick-minimum-damage", 12.0));
-        if (plugin.maceEnabled("thunder-stick") && plugin.getConfig().getBoolean("mace.thunder-stick-enabled", true) && event.getFinalDamage() >= threshold)
-            plugin.getMaceAbilities().thunderStick(player);
+
+        // Thunder Stick is based on health actually lost by one eligible player,
+        // not the pre-armour damage value or a count of distinct victims.
+        if (!(event.getEntity() instanceof Player victim)
+                || !plugin.maceEnabled("thunder-stick")
+                || !plugin.getConfig().getBoolean("mace.thunder-stick-enabled", true)) return;
+        double healthBefore = victim.getHealth();
+        double absorptionBefore = victim.getAbsorptionAmount();
+        double expectedHealthDamage = Math.max(0.0,
+                Math.min(event.getFinalDamage(), healthBefore) - absorptionBefore);
+        if (expectedHealthDamage < 10.0) return;
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline() || player.isDead() || !victim.isValid()
+                    || !plugin.getProtection().canTarget(player, victim)) return;
+            double actualHealthDamage = healthBefore - victim.getHealth();
+            if (actualHealthDamage >= 10.0)
+                plugin.getMaceAbilities().thunderStick(player);
+        });
     }
 
     @EventHandler public void death(EntityDeathEvent event) {
