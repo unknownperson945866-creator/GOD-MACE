@@ -144,6 +144,9 @@ jobs:
           assert "shower-duration-seconds: 3" in spear_config and "shower-cooldown-seconds: 30" in spear_config
           assert "shower-main-spear-scale: 3.0" in spear_config and "shower-return-duration-ticks: 12" in spear_config
           assert "spear-shower: true" in ability_config and "spear-throw" not in ability_config
+          report = Path("BUILD-REPORT.txt").read_text()
+          assert "Live Paper 1.21.11 gameplay: NOT TESTED" in report
+          print("Gameplay verification status is explicitly reported: NOT TESTED")
           print("1.21.11 item definitions, 3D spear model, SPEAR SHOWER, protection and config checks: OK")
           PY
       - name: Verify Maven version
