@@ -69,11 +69,25 @@ spear:
   lunge-max-level: 10
   dash-combo-window-ticks: 12
   dash-cooldown-seconds: 3
-  throw-speed: 1.2
-  throw-max-distance: 28.0
-  throw-target-line: 10.0
-  throw-hit-radius: 1.1
-  throw-damage: 9.0
+  shower-radius: 10.0
+  shower-spear-count: 12
+  shower-duration-seconds: 3
+  shower-falling-speed: 0.9
+  shower-spawn-height: 14.0
+  shower-damage: 8.0
+  shower-cooldown-seconds: 30
+  shower-slowness-level: 2
+  shower-slowness-duration-seconds: 3
+  shower-slowness-vertical-range: 5.0
+  shower-boundary-enabled: true
+  shower-boundary-points: 72
+  shower-impact-particles: true
+  shower-start-sound: ENTITY_BLAZE_SHOOT
+  shower-start-sound-volume: 0.8
+  shower-start-sound-pitch: 1.15
+  shower-impact-sound: ENTITY_BLAZE_HURT
+  shower-impact-sound-volume: 0.7
+  shower-impact-sound-pitch: 1.4
   shadow-radius: 12.0
   shadow-duration-seconds: 19
   shadow-cooldown-seconds: 30
