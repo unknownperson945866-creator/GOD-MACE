@@ -89,7 +89,6 @@ public final class SpearAbilities {
         ShadowCell(BlockData original) { this.original=original; this.leases=1; }
     }
     private static final class ShadowEffectState {
-        final Map<PotionEffectType, PotionEffect> previous = new HashMap<>();
         final Map<PotionEffectType, Long> expiries = new HashMap<>();
         final Map<PotionEffectType, Integer> amplifiers = new HashMap<>();
     }
@@ -692,7 +691,6 @@ public final class SpearAbilities {
         ShadowEffectState state = shadowEffectsByOwner
                 .computeIfAbsent(owner, key -> new HashMap<>())
                 .computeIfAbsent(target.getUniqueId(), key -> new ShadowEffectState());
-        state.previous.put(type, null);
         state.amplifiers.put(type, 0);
         state.expiries.put(type, System.currentTimeMillis() + durationTicks * 50L);
     }
@@ -712,13 +710,6 @@ public final class SpearAbilities {
                 if (current == null || current.getAmplifier() != effectEntry.getValue()
                         || current.getDuration() > expected + 2L) continue;
                 living.removePotionEffect(type);
-                PotionEffect previous = state.previous.get(type);
-                if (previous != null) {
-                    long elapsed = Math.max(0L, (now - (state.expiries.get(type) - state.expiries.get(type) % 1)) / 50L);
-                    int remaining = (int)Math.max(0L, previous.getDuration() - elapsed);
-                    if (remaining > 0) living.addPotionEffect(new PotionEffect(type, remaining,
-                            previous.getAmplifier(), previous.isAmbient(), previous.hasParticles(), previous.hasIcon()), true);
-                }
             }
         }
     }
