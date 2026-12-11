@@ -127,14 +127,15 @@ Verification:
 - Source and CI assertions: updated to check migration, event-based player damage, swept AABB collision and block ordering.
 - Build #81 and #82: FAILED in pre-build/static validation (stale CI assertion).
 - Build #83: static validation passed; Maven compile failed because the initial patch duplicated the existing inventoryClick handler and WeaponItems did not retain its plugin reference. Both compile errors were corrected in subsequent commits.
-- Build #86: PASS (GitHub Actions run ID 48762494810; commit aea56bdcbb69fc61ded99b2db902c96625846a15).
+- Build #90: PASS (GitHub Actions run ID 48762798418; commit 36f0e4b9aba806d4d00fc86fe1b5d984d4fb7cd2).
 - Runner: Temurin Java 21.0.13.1; Apache Maven 3.9.15.
 - Command: mvn -B -ntp clean package; BUILD SUCCESS; 12 Java source files compiled with javac release 21.
 - Maven Surefire: "No tests to run" (no automated unit-test suite is configured).
-- Plugin JAR: 89,789 bytes; SHA-256 7cf5b28cbbbec4ba6011bd596d10e0b73199dc1704065689d759faaf932ab3d5.
+- Plugin JAR: 89,742 bytes; SHA-256 aebc806b33fd28c631ba7f10b4a7e4d7c9fbc17498119fd7c8ed63ece8cdb862.
 - Resource pack: 2,956 bytes; SHA-256 4db5f981e0bea0dd958a5e56ab215994c4d8ae6ad6ae229b03ab366b4ef43c2d.
-- Complete source archive: 32 files, ZIP integrity PASS; SHA-256 95a6c56b70e6631a0b84f677e19bfa039125b8ba3504ca76fe2ea3a7e66648f8.
+- Complete source archive: 32 files, ZIP integrity PASS; SHA-256 2d08e0b415e0fac2ec08252ac676e36539cb64d85af99ad64a549638fa52d550.
 - JAR ZIP integrity, required classes/plugin descriptor, resource-pack ZIP integrity and embedded pack checks: PASS.
-- Final report update will trigger a second build; gameplay remains NOT TESTED.
+- GitHub Actions artifact ID: 16510053780; includes plugin JAR, source archive, resource-pack ZIP and this report.
+- Live Paper 1.21.11 gameplay: NOT TESTED; none of the requested gameplay cases are marked PASS.
 - Live Paper 1.21.11 gameplay: NOT TESTED in this environment. No Wind Burst smash, player/mob/Totem Thunder Stick, or stationary/moving/wall Spear Shower gameplay case is marked PASS.
 - The current source has not been gameplay-verified. A successful Maven build alone will not constitute gameplay PASS.
