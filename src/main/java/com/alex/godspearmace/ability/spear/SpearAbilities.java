@@ -151,15 +151,21 @@ public final class SpearAbilities {
                     return;
                 }
 
-                // Three-tick hand-to-flight release: grow from a compact held pose and move
-                // cleanly out of the player's hand before full-speed travel begins.
-                if (releaseTicks < 3 && !returning) {
+                // Five-tick hand-to-flight release with eased movement, a small lift,
+                // scale-up and spin so the throw is clearly visible before full-speed flight.
+                if (releaseTicks < 5 && !returning) {
                     releaseTicks++;
-                    Location release = start.clone().add(direction.clone().multiply(releaseTicks * .22));
+                    double progress = releaseTicks / 5.0;
+                    double eased = progress * progress * (3.0 - 2.0 * progress);
+                    Location release = start.clone()
+                            .add(direction.clone().multiply(.78 * eased))
+                            .add(0, Math.sin(progress * Math.PI) * .14, 0);
                     state.lastLocation = release.clone();
                     spear.teleport(release);
-                    setSpearPose(spear, direction, roll, .55f + releaseTicks * .15f);
-                    roll += .12;
+                    setSpearPose(spear, direction, roll, .55f + (float) eased * .45f);
+                    spear.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, release, 2,
+                            .035, .035, .035, .005);
+                    roll += .22;
                     return;
                 }
 
@@ -228,11 +234,17 @@ public final class SpearAbilities {
 
     /** Local model +Y is the spear point. Rotate it onto the current travel vector. */
     private void setSpearPose(ItemDisplay display, Vector travel, double roll, float scale) {
-        Vector direction = travel.clone().normalize();
+        Vector direction = travel.clone();
+        if (direction.lengthSquared() < 0.0001) return;
+        direction.normalize();
+        // The custom 3D model points along local +Y. First align that point with
+        // the flight vector, then apply roll around the spear's own long axis.
         Quaternionf align = new Quaternionf().rotationTo(0, 1, 0,
                 (float) direction.getX(), (float) direction.getY(), (float) direction.getZ());
         Quaternionf spin = new Quaternionf().fromAxisAngleRad(0, 1, 0, (float) roll);
         align.mul(spin);
+        display.setInterpolationDelay(0);
+        display.setInterpolationDuration(2);
         display.setTransformation(new Transformation(new Vector3f(0, 0, 0), align,
                 new Vector3f(scale, scale, scale), new Quaternionf()));
     }
