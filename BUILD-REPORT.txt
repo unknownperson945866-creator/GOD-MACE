@@ -1,140 +1,145 @@
-GOD SPEAR MACE — GAMEPLAY UPDATE AND BUILD REPORT
+GOD SPEAR MACE — COMPLETE SOURCE AUDIT AND CRITICAL FIX REPORT
 Report date: 2026-12-11
 Repository: unknownperson945866-creator/GOD-MACE
-Working branch: full-rebuild
-Target: Paper 1.21.11 / Java 21 / Maven 3.9+
+Working branch: full-rebuild ONLY
+Build target: Paper 1.21.11 / Java 21
+Main package: com.alex.godspearmace
 
-1. IMPLEMENTED CHANGES
+1. SOURCE AUDIT AND ROOT CAUSES
 
-ANGEL AURA (replaces Angel Beam)
-- IMPLEMENTED: Removed the Angel Beam fall-distance/next-hit activation path and obsolete Angel Beam configuration.
-- IMPLEMENTED: Angel Aura activates independently at or below 6.0 health points (3 hearts), or after 5 eligible player kills while the GOD MACE is held. Either trigger is sufficient.
-- IMPLEMENTED: Kill progression is saved to angel-aura-progress.yml and survives player reconnects, deaths and server restarts. Progress resets after a successful aura activation.
-- IMPLEMENTED: Default duration 10 seconds; Strength V, Speed V, Jump Boost V, Regeneration V and Resistance V; configurable healing burst (default 8 health points), cooldown (default 180 seconds), effects, levels, durations, sound and particles.
-- IMPLEMENTED: Existing potion effects are not overwritten. If an effect is already active, Angel Aura leaves that effect untouched.
-- IMPLEMENTED: Prevents concurrent aura activations and latches the low-health trigger until health recovers above the reset threshold. Aura particle and expiry tasks are cancelled on cleanup.
-- COMPILED: Included in the successful Java 21 build.
-- NOT TESTED: Live low-health and five-player-kill activation, potion timing, cooldown and reconnect behavior on a Paper server.
+The supplied Build #80 artifact was inspected, including its embedded 34-file project source archive. The current full-rebuild branch was then audited against that source.
 
-THUNDER STICK
-- IMPLEMENTED: Removed Shift + Left Click activation. It now triggers from an uncancelled successful GOD MACE damage event when final damage reaches the configurable threshold (default 12.0).
-- IMPLEMENTED: Uses final event damage, owner/team/target-protection filtering, configurable enabled state, radius (default 20), lightning damage, cooldown and target categories. A one-tick trigger lock plus cooldown prevents duplicate activations from a single multi-event attack.
-- IMPLEMENTED: Owner is excluded by the shared target-protection service.
-- COMPILED: Included in the successful Java 21 build.
-- NOT TESTED: Live combat threshold, cancelled-hit, target-category and cooldown behavior.
+BUG 1 — SPEAR SHOWER COLLISION
+- Build #80 used a single-point nearby-entity scan around each spear's next position. It checked block impact at that sampled point before scanning nearby entities. A spear could cross a moving or narrow hitbox between ticks, or be removed at a block impact without ever registering the assigned target.
+- The later swept-collision implementation still had a second defect: an assigned target distance of positive infinity and a block distance of positive infinity satisfied the comparison Infinity <= Infinity. That could incorrectly treat a miss as a hit.
+- FIXED: Each assigned spear follows its target's current bounding box. The previous and current target AABBs are unioned to form a swept target volume. The entire spear movement segment is tested against that volume using a three-axis slab intersection.
+- FIXED: Block ray tracing is evaluated against the same complete movement segment. A target is accepted only when its intersection distance is finite and occurs before the block impact. An infinite/infinite comparison can no longer count as a collision.
+- FIXED: Bonus spears use a segment broad-phase query and full segment/AABB checks; they do not depend on a nearby scan at one point.
+- FIXED: A target UUID is recorded once per shower. The shared damage method must report a registered health/absorption/Totem result before hit particles are emitted. Protection, world, validity and alive checks are repeated at impact.
+- PRESERVED: 15 falling spears for 1–10 eligible targets; 30 for more than 10; one assigned spear per target up to the spear limit; remaining spears are area-distributed. Giant central spear, planted duration, return animation, flame-particle boundary, Slowness II, no real fire and no terrain edits remain.
+- AUTOMATED TESTS: Nine JUnit tests cover vertical and horizontal segment/AABB hits, start-inside, misses, swept moving bounds, finite target-before-block ordering, wall-before-target ordering and the infinity/infinity regression.
+- LIVE GAMEPLAY: NOT TESTED. The JUnit tests validate collision geometry, not Paper entity movement, damage or block ray tracing in a live server.
 
-SHADOW
-- IMPLEMENTED: Kept Shift + Right Click activation, 12-block radius, 19-second duration, 30-second cooldown, 12-health cost, Blindness and Nausea.
-- IMPLEMENTED: Replaced multi-layer arbitrary air replacement with ground-level placement above verified solid ground. Only air cells are eligible.
-- IMPLEMENTED: Checks a full two-block-high bounding volume against nearby entities, maintains player clearance, and leaves four radial escape corridors open.
-- IMPLEMENTED: Tracks per-owner temporary cells, supports overlapping leases, restores only still-owned SCULK cells, preserves player-modified cells, and releases chunk tickets on expiry, death, quit, world change and shutdown.
-- COMPILED: Included in the successful Java 21 build.
-- NOT TESTED: Live multi-player placement, pathing, overlap, terrain protection and restoration behavior.
+BUG 2 — WIND BURST II DISPLAY AND MIGRATION
+- FIXED: GOD MACE retains the genuine native Paper/Minecraft Enchantment.WIND_BURST level II. No particles or simulated launch behavior replace the enchantment.
+- FIXED: ItemFlag.HIDE_ENCHANTS hides the enchantment tooltip entry, and Paper ItemMeta#setEnchantmentGlintOverride(false) hides the enchanted glint without removing the enchantment.
+- FIXED: Migration is idempotent. It adds or normalizes only Wind Burst II and its hidden-display metadata; existing PDC identity, model, display name, lore, unbreakable status and unrelated metadata are retained.
+- FIXED: Migration covers online player inventories, armor/offhand/cursor, Ender Chests, opened containers, loaded chunk block inventories, dropped item entities, item spawn, player pickup and hopper pickup. Newly created GOD MACE items receive the native enchantment and hidden display metadata immediately.
+- FIXED: Runtime diagnostics log the actual GOD MACE material, native enchantment key, enchantment level and number of migrated items.
+- LIVE GAMEPLAY: NOT TESTED. A valid in-game Mace smash is still required to verify native Wind Burst activation. Source presence and compilation are not gameplay proof.
 
-RESOURCE PACK
-- IMPLEMENTED: Confirmed the item definitions use the 1.21.11 item-model layout and the item_model IDs assigned by WeaponItems.java: godspearmace:god_mace and godspearmace:god_spear.
-- IMPLEMENTED: Confirmed both item definitions resolve to the expected model JSON files and both model texture references resolve to existing PNG files.
-- IMPLEMENTED: Pack format is 75. The ZIP is regenerated reproducibly from the eight preserved source files with pack.mcmeta at the archive root.
-- IMPLEMENTED: Plugin extracts the embedded pack after clearing stale extracted assets, regenerates the hosted ZIP, calculates SHA-1, serves /pack.zip with HTTP headers, and sends the URL/hash to clients when resource-pack.public-url is configured.
-- IMPORTANT CONFIGURATION: resource-pack.public-url remains blank by default. Set it to a publicly reachable HTTP(S) URL pointing to this server's /pack.zip endpoint. Without that URL the pack is generated and hosted locally, but the plugin does not send a client download request.
-- AUTOMATED TESTED: CI parsed pack metadata and JSON, validated item-model IDs, model references, texture paths and PNG signatures, checked ZIP integrity/root entries, and verified the embedded pack matches the generated ZIP byte-for-byte.
-- NOT TESTED: Live HTTP reachability from an external Minecraft client, pack acceptance and in-game texture appearance.
+BUG 3 — ANGEL AURA ACTIVATION
+- ROOT CAUSE: Build #80 reset the five-kill progression after any successful activation, including LOW HEALTH. A low-health activation could therefore erase kill progress before the independent five-kill condition was met. Activation rejection due to an active aura or cooldown was silent. Losing the weapon did not reliably release the active aura/task or reset the low-health latch.
+- FIXED: LOW HEALTH (3 hearts or less) and 5 KILLS both call the same guarded activation method. Kill progress resets only when the 5 KILLS trigger succeeds; a LOW HEALTH activation preserves it.
+- FIXED: Kill progress remains persisted in angel-aura-progress.yml. Progress is capped at the configured requirement and saved on eligible kills.
+- FIXED: Exact activation messages are emitted: “ANGEL AURA ACTIVATED — LOW HEALTH” and “ANGEL AURA ACTIVATED — 5 KILLS”.
+- FIXED: Configurable debug logging reports progress, current health, cooldown, activation reason and rejection reason. Logging is throttled to avoid per-tick spam.
+- FIXED: Active task and potion-effect ownership are tracked. Only effects applied by Angel Aura are removed during expiry or holder cleanup; pre-existing effects are not overwritten.
+- FIXED: Losing GOD MACE from both hands releases Angel Aura, its particle/expiry tasks, Divine Protection-owned effects and Beyond guards. Kill progression is retained.
+- LIVE GAMEPLAY: NOT TESTED. Low-health trigger, five-kill trigger, potion timing, cooldown, death/reconnect and item-transfer cleanup still require live server tests.
 
-2. PRESERVED FEATURES
+THUNDER STICK AND SHARED ABILITY DAMAGE
+- ROOT CAUSE: Build #80 used Player#setHealth for player targets. That bypassed the ordinary damage-event/death-prevention pipeline and could prevent normal Totem of Undying activation.
+- FIXED: Player and mob ability damage now uses the configured amount through LivingEntity#damage with a native DamageSource.MAGIC caused and directly dealt by the wielder. This is armour-independent while retaining normal damage events, absorption, death prevention, Totem handling and other event listeners.
+- FIXED: The shared damage method never sets a player's health to zero. It detects health, absorption or Totem consumption for hit registration. An internal-damage guard prevents recursive Thunder Stick activation.
+- FIXED: Shield-facing protection is checked before MAGIC damage. Existing TargetProtection category, team, PvP and invulnerability checks remain in the path; external safe-zone plugins can still cancel the normal damage event.
+- FIXED: Thunder Stick activation still requires one qualifying GOD MACE hit to cause at least 10 points of actual health loss. The delayed health-loss check accounts for the final event damage and does not subtract absorption twice. Its area loop independently considers every eligible player/configured mob in radius and prevents duplicate hits within one activation.
+- LIVE GAMEPLAY: NOT TESTED. Player/mob area damage, Totems in both hands, shield behavior, safe-zone cancellation and multi-target deduplication are not marked PASS.
 
-The following Java ability implementations were not rewritten:
-- GOD MACE: Wind Charge, Healing per Kill, Ground Breaker, Divine Protection and Beyond.
-- GOD SPEAR: Lunge, Thunder Dash and Spear Throw.
-- Shared inventory protection, GUI, commands, item identity/PDC handling and existing cooldown infrastructure.
+PART 7 — TRANSFER, PICKUP AND HOLDER CLEANUP
+- GOD MACE and GOD SPEAR remain PDC-identified items with no original-owner binding. GOD MACE requires Material.MACE; GOD SPEAR requires Material.NETHERITE_SPEAR. An ordinary renamed item or a Trident does not qualify.
+- Player drop events are not cancelled and do not return weapons to the original holder. Player pickup remains enabled unless that player already has the same weapon in their inventory/Ender Chest.
+- Inventory movement checks cover cursor moves, shift-click, drag, hotbar/offhand swaps and creative clone actions. Duplicate checks include the player's Ender Chest.
+- Hopper pickup and hopper-to-inventory movement are allowed when the destination does not already contain the same weapon; a duplicate destination is rejected. Normal ItemStack movement preserves PDC and metadata.
+- Opened containers and inventories in loaded chunks are scanned for legacy GOD MACE migration. Dropped items are migrated on spawn/chunk load/pickup. Ender Chest and player inventories are migrated on join and inventory access.
+- Death drops are not cancelled. Spear Shower escrow restores the real spear on normal completion, death-drop cleanup, quit or plugin shutdown; an offline recovery path drops the escrowed item at the shower location rather than losing it.
+- When a holder no longer has a weapon in either hand, the corresponding aura, Shadow effects, Angel Aura, Divine Protection-owned effects and Beyond guard tasks are released. An active Spear Shower is allowed to finish while its real spear is temporarily escrowed.
+- The existing admin GUI and /goditem give command remain authorized delivery mechanisms. The duplicate guard is per-player and per destination inventory; it is not a global one-copy-per-server registry across every offline player file and every unloaded container.
+- LIVE GAMEPLAY: NOT TESTED. Drop/pickup, chest/Ender Chest, hopper, full-inventory, death-drop, restart and two-player handoff cases remain pending on Paper 1.21.11.
 
-The user previously marked these abilities and shared systems as gameplay PASS. They were not re-run in a live server during this update; their current status for this update is NOT TESTED.
+2. PRESERVED WEAPON SPECIFICATION AND CONTROLS
 
-3. BUILD AND AUTOMATED VERIFICATION
+- GOD MACE remains a native MACE with seven abilities: Wind Charge (Right Click), Healing per Kill, Angel Aura, Thunder Stick, Ground Breaker, Divine Protection and Beyond (Shift + Right Click).
+- GOD SPEAR remains a native Material.NETHERITE_SPEAR, not a Trident. Lunge (Left Click), configurable Double Lunge/Thunder Dash combo, Shadow (Shift + Right Click) and Spear Shower (Shift + Left Click) remain separate.
+- Existing GUI, commands, permissions, PDC identity, custom item model, lore, unbreakable status, protection service, cooldown infrastructure, resource-pack generation/hosting and item definitions are retained.
+- Passive saturation and aura tasks are cleaned up when the wielder stops holding a weapon. Soul particles are for GOD MACE, Lava for GOD SPEAR, and Flame only when both are held.
+- No existing ability was intentionally removed. The obsolete Spear Throw behavior remains replaced by the specified Spear Shower.
 
-- GitHub Actions run: #38, ID 48631915734.
-- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631915734
-- Result: SUCCESS.
-- Runner: Temurin Java 21.0.13.1; Apache Maven 3.9.15.
-- Command: mvn -B -ntp clean package.
-- Compilation: 12 Java source files compiled with javac release 21.
-- Maven Surefire: "No tests to run"; no unit-test source files were present.
-- Plugin descriptor and required classes: verified in the JAR.
+3. EXACT FILES CHANGED FROM THE BUILD #93 BASE
+
+1. .github/workflows/build.yml — static checks for native enchantment, migration, transfer, damage, Angel Aura and collision regression.
+2. pom.xml — JUnit Jupiter and Maven Surefire test support.
+3. src/main/java/com/alex/godspearmace/GodSpearMacePlugin.java — periodic holder cleanup and passive-effect management.
+4. src/main/java/com/alex/godspearmace/ability/mace/MaceAbilities.java — event-based configured damage, Totem/shield handling, Angel Aura independence/diagnostics/effect cleanup, Beyond task tracking and Ground Breaker sequence lock.
+5. src/main/java/com/alex/godspearmace/ability/spear/SpearAbilities.java — swept target collision, finite block ordering, actual-damage-gated impact, Shadow effect cleanup, holder release, escrow recovery and configurable dash power.
+6. src/main/java/com/alex/godspearmace/ability/spear/SpearCollision.java — new segment/AABB and target-before-block geometry helper.
+7. src/main/java/com/alex/godspearmace/command/GodItemCommand.java — Ender Chest/offhand duplicate checks.
+8. src/main/java/com/alex/godspearmace/gui/WeaponGui.java — Ender Chest/offhand duplicate checks.
+9. src/main/java/com/alex/godspearmace/item/WeaponItems.java — hidden native Wind Burst, idempotent migration, runtime diagnostics and strict material+PDC identity.
+10. src/main/java/com/alex/godspearmace/listener/WeaponListener.java — drop/pickup/container/chunk migration, transfer guards and holder lifecycle cleanup.
+11. src/main/java/com/alex/godspearmace/particle/AuraManager.java — Flame aura only when both GOD weapons are held.
+12. src/main/resources/config.yml — Angel Aura diagnostics and configurable Double Lunge power.
+13. src/test/java/com/alex/godspearmace/ability/spear/SpearCollisionTest.java — new nine-test geometry regression suite.
+
+4. BUILD AND AUTOMATED VERIFICATION
+
+- GitHub Actions build: #110
+- Run ID: 48784097330
+- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784097330
+- Source commit: 7e69b8c58d86b9bc028923fa3ed287bb13e02a5d
+- Result: SUCCESS
+- Runner: Temurin Java 21.0.13.1
+- Maven: 3.9.15
+- Command: mvn -B -ntp clean package
+- Paper API dependency and plugin descriptor: Paper 1.21.11; plugin.yml api-version 1.21.11.
+- Compilation: 13 Java source files compiled.
+- JUnit: 9 tests run, 0 failures, 0 errors, 0 skipped.
+- Static resource-pack/model/texture checks: PASS.
 - Plugin JAR ZIP integrity: PASS.
-- Resource-pack source ZIP integrity and required entries: PASS.
-- Embedded resource-pack ZIP: PASS; byte-for-byte equal to the generated pack.
-- Item definition/model/texture validation: PASS.
-- Complete source archive: created and ZIP integrity checked; 32 project files included.
+- Resource-pack ZIP integrity: PASS.
+- Embedded resource pack in plugin JAR: PASS.
+- Required plugin descriptor and classes: present.
+- Complete source archive: 34 project files; ZIP integrity PASS.
+- Full build artifact ZIP integrity: PASS.
 
-4. VERIFIED DELIVERABLES
+5. VERIFIED DELIVERABLES
 
 Plugin JAR:
 - File: god-spear-mace-1.0.0.jar
-- Size: 75,942 bytes
+- Size: 96,150 bytes
+- SHA-256: c05823d1ec6cd0250c5b4940bb73a29a5c01ab1ee0a873c907999904cca79e98
 
 Resource pack:
 - File: resources-pack.zip
-- Size: 2,473 bytes
-- Entries: 8
-- SHA-1: d60c357876dc56cdd0e40cdeada519ca6bc3c31f
-- SHA-256: 7ec34e010873f81fa6a09db2b23a8edcad4dafa0feb14bbbf3e7824df23b5921
+- Size: 2,956 bytes
+- SHA-256: 4db5f981e0bea0dd958a5e56ab215994c4d8ae6ad6ae229b03ab366b4ef43c2d
 
 Complete source archive:
 - File: god-spear-mace-source.zip
-- Project files: 32
-- Included in the GitHub Actions artifact.
+- Size: 56,962 bytes
+- Project files: 34
+- SHA-256: d32c004635d786fa2ef4fe1e4e59a886d773dba6d49ce013614e90fb484be111
 
-GitHub Actions artifact:
-- Artifact ID: 16448511646
-- Name: god-spear-mace-build
-- URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48631915734/artifacts/16448511646
-- Contents: plugin JAR, complete source archive, generated resource-pack ZIP and this report.
+Build bundle:
+- File: build-110-artifact.zip
+- Size: 152,056 bytes
+- SHA-256: 07560789ee9d1b2b0e9c1d83864bece30e79dbb79da2558cb008c9443dce617b
+- GitHub Actions artifact ID: 16521304693
+- Artifact URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784097330/artifacts/16521304693
+- Contents: plugin JAR, source archive, resource pack, Surefire test reports and this build report.
 
-5. STATUS SUMMARY
+6. GAMEPLAY VERIFICATION STATUS
 
-- Angel Aura: IMPLEMENTED, COMPILED; gameplay NOT TESTED.
-- Thunder Stick: IMPLEMENTED, COMPILED; gameplay NOT TESTED.
-- Shadow: IMPLEMENTED, COMPILED; gameplay NOT TESTED.
-- Resource pack structure and embedding: AUTOMATED TESTED; in-game appearance NOT TESTED.
-- Existing previously passed abilities: PRESERVED; NOT TESTED again in this update.
-- Live Paper 1.21.11 server testing: NOT PERFORMED.
-- External resource-pack HTTP/client testing: NOT PERFORMED.
+- Wind Burst native smash activation, including new and previously issued items: NOT TESTED.
+- Thunder Stick original target, second player, configured mobs, Totem main hand/offhand, shield and duplicate-hit cases: NOT TESTED.
+- Spear Shower stationary/moving/close-group/wall/distance collision, actual damage, 15/30 allocation, central spear return and cleanup: NOT TESTED.
+- Drop/pickup, chest/Ender Chest, hopper, death drops, full inventory and server restart: NOT TESTED.
+- Angel Aura low-health and five-kill triggers, cooldown, potion preservation and release cleanup: NOT TESTED.
+- No live gameplay case is marked PASS. The nine automated tests are collision-geometry tests only, not Paper server integration or gameplay tests.
 
-6. BRANCH SAFETY
+7. BRANCH SAFETY
 
-- All project changes are confined to full-rebuild.
-- Branch head when this report was prepared: a76c1c4916046186dabebb9f5b9e67a10249bcb3.
-- main remains unchanged at a6971ad514a641a951d5175fd50b04b04df55405.
-- Workflow serializes release builds, creates reproducible archives and avoids failing a verified build merely because the branch advances during generated-pack publication. If a checkout becomes stale, the ZIP remains in the artifact and the outdated commit is skipped.
-
-FINAL LIMITATION
-The plugin compiles and the resource-pack files and embedded archive pass automated checks. This is not a claim of complete gameplay completion: Angel Aura, Thunder Stick, Shadow, the preserved abilities, external resource-pack delivery and visible in-game textures still require live Paper 1.21.11 testing.
-
-
-BUILD 80 CRITICAL GAMEPLAY FIX FOLLOW-UP
-========================================
-Branch: full-rebuild
-Target: Paper 1.21.11 / Java 21
-
-Source audit:
-- Build #80 artifact inspected, including its embedded complete source archive.
-- Wind Burst: added inventory migration for previously issued GOD MACE items on join, plugin enable for already-online players, inventory clicks, held-slot changes and item pickup. Migration only adds/normalizes native minecraft:wind_burst level II and preserves the existing item PDC identity, model, lore and other metadata. Runtime log reports the actual MACE material, enchantment key and level.
-- Thunder Stick: replaced direct Player#setHealth damage with Damageable#damage(10, DamageSource MAGIC). This uses the normal damage event/death pipeline; MAGIC bypasses armor while absorption, Resistance/protection reductions, event cancellation and Totem of Undying handling remain part of normal damage resolution. Internal-damage recursion guard remains.
-- Thunder Stick trigger: threshold calculation uses Paper's final damage (which already includes the ABSORPTION modifier) without subtracting absorption twice; the delayed actual-health-loss check allows a qualifying lethal hit to count. Area targets continue through TargetProtection and configured categories.
-- Spear Shower: assigned spear now follows the assigned target bounding box; the complete movement segment is tested against the swept previous/current AABB. Block collision is ray-traced separately and only wins if it occurs before target intersection. Each target remains protected by the per-activation UUID damage set. Unassigned bonus spears use a segment broad-phase query.
-- Preserved central spear return, flame boundary, Slowness II, damage helper, target protection, and 15/30 spear allocation.
-
-Verification:
-- Source and CI assertions: updated to check migration, event-based player damage, swept AABB collision and block ordering.
-- Build #81 and #82: FAILED in pre-build/static validation (stale CI assertion).
-- Build #83: static validation passed; Maven compile failed because the initial patch duplicated the existing inventoryClick handler and WeaponItems did not retain its plugin reference. Both compile errors were corrected in subsequent commits.
-- Build #91: PASS (GitHub Actions run ID 48762963169; commit 07af91280c4e1bf6940ef930ae057d884acac4cd).
-- Runner: Temurin Java 21.0.13.1; Apache Maven 3.9.15.
-- Command: mvn -B -ntp clean package; BUILD SUCCESS; 12 Java source files compiled with javac release 21.
-- Maven Surefire: "No tests to run" (no automated unit-test suite is configured).
-- Plugin JAR: 89,742 bytes; SHA-256 415bd9d521427c3f7f2979e74099f8b293f6acce1f19d2123cf9ef021ca193e4.
-- Resource pack: 2,956 bytes; SHA-256 4db5f981e0bea0dd958a5e56ab215994c4d8ae6ad6ae229b03ab366b4ef43c2d.
-- Complete source archive: 32 files, ZIP integrity PASS; SHA-256 478a4344eec4a112447505e2031701d7a549f613abb1de84584796ae41ddbd61.
-- JAR ZIP integrity, required classes/plugin descriptor, resource-pack ZIP integrity and embedded pack checks: PASS.
-- GitHub Actions artifact ID: 16511303089; includes plugin JAR, source archive, resource-pack ZIP and this report.
-- Live Paper 1.21.11 gameplay: NOT TESTED in this environment. No Wind Burst smash, player/mob/Totem Thunder Stick, or stationary/moving/wall Spear Shower gameplay case is marked PASS.
-- The current source has not been gameplay-verified. A successful Maven build alone will not constitute gameplay PASS.
+- All source changes are confined to full-rebuild.
+- Build #110 source commit: 7e69b8c58d86b9bc028923fa3ed287bb13e02a5d.
+- main was not modified.
+- Live Paper 1.21.11 testing was not available in this execution environment. Install the artifact on a test server and run the pending cases before treating gameplay behavior as PASS.
