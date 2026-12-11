@@ -5,6 +5,8 @@ import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.*;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -239,9 +241,10 @@ public final class MaceAbilities {
 
     /**
      * Single entry point for scripted GOD SPEAR / GOD MACE ability damage.
-     * Eligible player targets lose exactly 10 health points (5 hearts), bypassing
-     * armour and absorption. Non-player targets retain their configured damage.
-     * Protection and invulnerability are checked before either damage path.
+     * Player targets receive 10 points through Minecraft's normal damage pipeline.
+     * MAGIC is armour-independent, while absorption, Resistance, cancellation,
+     * death handling and Totem of Undying activation remain native.
+     * Non-player targets retain their configured damage.
      */
     public boolean applyAbilityDamage(Player owner, LivingEntity target, double amount) {
         if (owner == null || target == null || !owner.isOnline() || !target.isValid() || target.isDead()
@@ -251,9 +254,11 @@ public final class MaceAbilities {
         internalDamage.add(ownerId);
         try {
             if (target instanceof Player victim) {
-                double before = victim.getHealth();
-                if (before <= 0) return false;
-                victim.setHealth(Math.max(0.0, before - 10.0));
+                DamageSource source = DamageSource.builder(DamageType.MAGIC)
+                        .withCausingEntity(owner)
+                        .withDirectEntity(owner)
+                        .build();
+                victim.damage(10.0, source);
                 return true;
             }
             if (amount <= 0) return false;

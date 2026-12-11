@@ -7,9 +7,15 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.PlayerInventory;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 public final class WeaponItems {
     private final NamespacedKey idKey;
+    private final Set<UUID> runtimeLoggedPlayers = new HashSet<>();
     public WeaponItems(GodSpearMacePlugin plugin) { idKey = new NamespacedKey(plugin, "god_weapon_id"); }
     public ItemStack createMace() { return create(Material.MACE, "§6§lGOD MACE", "god_mace"); }
     public ItemStack createSpear() { return create(Material.NETHERITE_SPEAR, "§c§lGOD SPEAR", "god_spear"); }
@@ -19,6 +25,75 @@ public final class WeaponItems {
         if (id.equals("god_mace")) meta.addEnchant(Enchantment.WIND_BURST, 2, true);
         meta.setLore(id.equals("god_spear") ? java.util.List.of("§7A legendary weapon", "§cShift + Left Click: Spear Shower", "§7Giant centre spear + 12 falling spears", "§7Right Click: No ability", "§7Shift + Right Click: Shadow", "§7Normal Left Click: Lunge / Double Lunge", "§8Identity: " + id) : java.util.List.of("§7A legendary weapon", "§8Identity: " + id)); item.setItemMeta(meta); return item;
     }
+    /**
+     * Adds the native Wind Burst II enchantment to an already-identified GOD MACE.
+     * Only the enchantment is changed; the item's PDC identity, model, lore and all
+     * unrelated metadata are retained.
+     */
+    public boolean ensureWindBurst(ItemStack item) {
+        if (item == null || item.getType() != Material.MACE || !"god_mace".equals(identity(item))) return false;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return false;
+        int currentLevel = meta.getEnchantLevel(Enchantment.WIND_BURST);
+        if (currentLevel == 2) return false;
+        meta.removeEnchant(Enchantment.WIND_BURST);
+        meta.addEnchant(Enchantment.WIND_BURST, 2, true);
+        item.setItemMeta(meta);
+        return true;
+    }
+
+    /**
+     * One-time migration for already-issued weapons in a player's inventory.
+     * Also logs the actual runtime ItemStack material, enchantment key and level.
+     */
+    public void migratePlayerInventory(Player player) {
+        if (player == null || !player.isOnline()) return;
+        PlayerInventory inventory = player.getInventory();
+        int migrated = 0;
+        ItemStack observed = null;
+
+        ItemStack[] storage = inventory.getStorageContents();
+        for (ItemStack stack : storage) {
+            if (!isMace(stack)) continue;
+            if (observed == null) observed = stack;
+            if (ensureWindBurst(stack)) migrated++;
+        }
+        inventory.setStorageContents(storage);
+
+        ItemStack[] armor = inventory.getArmorContents();
+        for (ItemStack stack : armor) {
+            if (!isMace(stack)) continue;
+            if (observed == null) observed = stack;
+            if (ensureWindBurst(stack)) migrated++;
+        }
+        inventory.setArmorContents(armor);
+
+        ItemStack offhand = inventory.getItemInOffHand();
+        if (isMace(offhand)) {
+            if (observed == null) observed = offhand;
+            if (ensureWindBurst(offhand)) migrated++;
+            inventory.setItemInOffHand(offhand);
+        }
+
+        ItemStack cursor = player.getItemOnCursor();
+        if (isMace(cursor)) {
+            if (observed == null) observed = cursor;
+            if (ensureWindBurst(cursor)) migrated++;
+            player.setItemOnCursor(cursor);
+        }
+
+        if (observed != null && runtimeLoggedPlayers.add(player.getUniqueId())) {
+            ItemStack held = inventory.getItemInMainHand();
+            if (!isMace(held)) held = observed;
+            ItemMeta meta = held.getItemMeta();
+            plugin.getLogger().info("GOD MACE runtime verification: player=" + player.getName()
+                    + ", material=" + held.getType()
+                    + ", enchantment=" + Enchantment.WIND_BURST.getKey()
+                    + ", level=" + (meta == null ? 0 : meta.getEnchantLevel(Enchantment.WIND_BURST))
+                    + ", migrated-items=" + migrated);
+        }
+    }
+
     public String identity(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return null;
         return item.getItemMeta().getPersistentDataContainer().get(idKey, PersistentDataType.STRING);

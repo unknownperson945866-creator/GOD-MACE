@@ -28,6 +28,7 @@ public final class WeaponListener implements Listener {
     public void interact(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         Player player=event.getPlayer(); ItemStack item=event.getItem(); Action action=event.getAction();
+        if (plugin.getWeapons().isMace(item)) plugin.getWeapons().migratePlayerInventory(player);
         if (!plugin.getWeapons().isGodWeapon(item)) return;
         if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
             if (plugin.getWeapons().isMace(item)) {
@@ -75,6 +76,7 @@ public final class WeaponListener implements Listener {
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void maceDamage(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Player player) || plugin.getMaceAbilities().isInternalDamage(player)) return;
+        plugin.getWeapons().migratePlayerInventory(player);
         if (event.getFinalDamage() <= 0 || !plugin.getWeapons().isMace(player.getInventory().getItemInMainHand())
                 || !plugin.getProtection().canTarget(player,event.getEntity())) return;
         plugin.getMaceAbilities().onSuccessfulHit(player,event);
@@ -86,14 +88,17 @@ public final class WeaponListener implements Listener {
                 || !plugin.getMaceAbilities().isThunderStickEligible(victim)) return;
         double healthBefore = victim.getHealth();
         double absorptionBefore = victim.getAbsorptionAmount();
-        double expectedHealthDamage = Math.max(0.0,
-                Math.min(event.getFinalDamage(), healthBefore) - absorptionBefore);
+        double expectedHealthDamage = Math.min(healthBefore,
+                Math.max(0.0, event.getFinalDamage() - absorptionBefore));
         if (expectedHealthDamage < 10.0) return;
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (!player.isOnline() || player.isDead() || !victim.isValid() || victim.isDead()
-                    || !plugin.getProtection().canTarget(player, victim)
-                    || !plugin.getMaceAbilities().isThunderStickEligible(victim)) return;
-            double actualHealthDamage = healthBefore - victim.getHealth();
+            if (!player.isOnline() || player.isDead()) return;
+            boolean victimDied = victim.isDead();
+            if ((!victim.isValid() && !victimDied)
+                    || (!victimDied && (!plugin.getProtection().canTarget(player, victim)
+                    || !plugin.getMaceAbilities().isThunderStickEligible(victim)))) return;
+            double healthAfter = victimDied ? 0.0 : victim.getHealth();
+            double actualHealthDamage = Math.max(0.0, healthBefore - healthAfter);
             if (actualHealthDamage >= 10.0) plugin.getMaceAbilities().thunderStick(player);
         });
     }
@@ -107,7 +112,30 @@ public final class WeaponListener implements Listener {
         if (event.getEntity() instanceof Player && (plugin.getWeapons().isMace(killer.getInventory().getItemInMainHand()) || plugin.getWeapons().isMace(killer.getInventory().getItemInOffHand()))) plugin.getMaceAbilities().onEligiblePlayerKill(killer);
         if ((plugin.getWeapons().isSpear(killer.getInventory().getItemInMainHand()) || plugin.getWeapons().isSpear(killer.getInventory().getItemInOffHand())) && plugin.spearEnabled("lunge")) plugin.getSpearAbilities().onKill(killer);
     }
-    @EventHandler public void join(PlayerJoinEvent event) { plugin.getAuraManager().start(event.getPlayer()); if(plugin.getConfig().getBoolean("resource-pack.send-on-join",true))plugin.getPackServer().send(event.getPlayer()); }
+    @EventHandler public void join(PlayerJoinEvent event) {
+        plugin.getWeapons().migratePlayerInventory(event.getPlayer());
+        plugin.getAuraManager().start(event.getPlayer());
+        if(plugin.getConfig().getBoolean("resource-pack.send-on-join",true))plugin.getPackServer().send(event.getPlayer());
+    }
+
+    @EventHandler public void inventoryClick(InventoryClickEvent event) {
+        if (event.getWhoClicked() instanceof Player player) {
+            plugin.getServer().getScheduler().runTaskLater(plugin,
+                    () -> plugin.getWeapons().migratePlayerInventory(player), 1L);
+        }
+    }
+
+    @EventHandler public void heldSlot(PlayerItemHeldEvent event) {
+        plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> plugin.getWeapons().migratePlayerInventory(event.getPlayer()), 1L);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void pickupWeapon(EntityPickupItemEvent event) {
+        if (!(event.getEntity() instanceof Player)) return;
+        ItemStack stack = event.getItem().getItemStack();
+        if (plugin.getWeapons().ensureWindBurst(stack)) event.getItem().setItemStack(stack);
+    }
     @EventHandler public void quit(PlayerQuitEvent event) {
         UUID id=event.getPlayer().getUniqueId(); plugin.getAuraManager().stop(id); plugin.getMaceAbilities().cleanupOwner(id); plugin.getSpearAbilities().clearPlayer(id); plugin.getCooldowns().clear(id); spearSwing.remove(id);
     }
