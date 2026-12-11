@@ -45,7 +45,6 @@ mace:
       regeneration: 10
       resistance: 10
   thunder-stick-enabled: true
-  thunder-stick-minimum-damage: 12.0
   thunder-stick-radius: 20.0
   thunder-stick-damage: 8.0
   thunder-stick-cooldown-seconds: 20
