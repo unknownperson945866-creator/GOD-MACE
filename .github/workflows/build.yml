@@ -131,6 +131,8 @@ jobs:
           assert "internalDamage.add(ownerId)" in mace_ability
           listener = Path("src/main/java/com/alex/godspearmace/listener/WeaponListener.java").read_text()
           assert "expectedHealthDamage < 10.0" in listener and "actualHealthDamage >= 10.0" in listener
+          assert "Math.min(healthBefore, event.getFinalDamage())" in listener
+          assert "absorptionBefore" not in listener
           assert "thunder-stick-minimum-damage" not in listener
           assert "if (player.isSneaking())" in listener and "spearShower(player)" in listener
           assert "else plugin.getSpearAbilities().spearShower(player)" not in listener
