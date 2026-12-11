@@ -84,10 +84,10 @@ PART 7 — TRANSFER, PICKUP AND HOLDER CLEANUP
 
 4. BUILD AND AUTOMATED VERIFICATION
 
-- Build #114: PASS
-- GitHub Actions run ID: 48784677681
-- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784677681
-- Source commit: fb6177a90505d7ab503df412d124887969444ad7
+- Build #115: PASS
+- GitHub Actions run ID: 48784915138
+- Run URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784915138
+- Source commit: 9e756de57e908606c27384855c3ad2499db9e0fd
 - Result: SUCCESS
 - Runner: Temurin Java 21.0.13.1
 - Maven: 3.9.15
@@ -107,7 +107,7 @@ PART 7 — TRANSFER, PICKUP AND HOLDER CLEANUP
 Plugin JAR:
 - File: god-spear-mace-1.0.0.jar
 - Size: 96,530 bytes
-- SHA-256: 5da9f212e9b3e87e35eebe092b0d95acd53556cc25a90017f2184ede00571011
+- SHA-256: a7269837f001989267074170cbca25bdf404c124feac0c1c3fab2c5320bf9c44
 
 Resource pack:
 - File: resources-pack.zip
@@ -116,16 +116,16 @@ Resource pack:
 
 Complete source archive:
 - File: god-spear-mace-source.zip
-- Size: 58,540 bytes
+- Size: 58,536 bytes
 - Project files: 34
-- SHA-256: 3bc2aa0755f6ef4dac2f5cfee6aacb24ff86c4551e3c798883a9a457242a4bbc
+- SHA-256: cad63c01775cd570907ecd789fe107cf3d66387902ac93a58be8c76b48e0d6ad
 
 Build bundle:
-- File: build-114-artifact.zip
-- Size: 155,320 bytes
-- SHA-256: 3d5ff204d9916bb56fd578246f053419347b2693afc9366a0430e3f78e24c5e2
-- GitHub Actions artifact ID: 16522478337
-- Artifact URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784677681/artifacts/16522478337
+- File: build-115-artifact.zip
+- Size: 155,321 bytes
+- SHA-256: 7ed802043cecd4551742fd9d75dbb1efff620781ceff97684998987638fae3d5
+- GitHub Actions artifact ID: 16522750707
+- Artifact URL: https://github.com/unknownperson945866-creator/GOD-MACE/actions/runs/48784915138/artifacts/16522750707
 - Contents: plugin JAR, source archive, resource pack, Surefire test reports and this build report.
 6. GAMEPLAY VERIFICATION STATUS
 
@@ -140,6 +140,6 @@ Build bundle:
 7. BRANCH SAFETY
 
 - All source changes are confined to full-rebuild.
-- Build #114 source commit: fb6177a90505d7ab503df412d124887969444ad7.
+- Build #115 source commit: 9e756de57e908606c27384855c3ad2499db9e0fd.
 - main was not modified.
 - Live Paper 1.21.11 testing was not available in this execution environment. Install the artifact on a test server and run the pending cases before treating gameplay behavior as PASS.
