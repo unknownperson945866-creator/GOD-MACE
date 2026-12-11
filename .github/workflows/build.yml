@@ -120,7 +120,7 @@ jobs:
           assert "victim.setHealth(Math.max(0.0, before - 10.0))" not in mace_ability
           assert "victim.damage(10.0, source)" in mace_ability
           assert "target.damage(amount, owner)" in mace_ability
-          assert "applyAbilityDamage(owner, target, damage)" in spear_ability
+          assert "applyAbilityDamage(owner, hitTarget, damage)" in spear_ability
           assert "internalDamage.add(ownerId)" in mace_ability
           listener = Path("src/main/java/com/alex/godspearmace/listener/WeaponListener.java").read_text()
           assert "expectedHealthDamage < 10.0" in listener and "actualHealthDamage >= 10.0" in listener
