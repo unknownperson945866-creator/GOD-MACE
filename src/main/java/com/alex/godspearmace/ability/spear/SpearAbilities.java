@@ -42,9 +42,10 @@ public final class SpearAbilities {
     }
     private static final class FallingSpear {
         final UUID displayId;
+        final UUID targetId;
         Location location;
-        FallingSpear(UUID displayId, Location location) {
-            this.displayId=displayId; this.location=location.clone();
+        FallingSpear(UUID displayId, Location location, UUID targetId) {
+            this.displayId=displayId; this.location=location.clone(); this.targetId=targetId;
         }
     }
     private static final class ShowerState {
@@ -54,6 +55,7 @@ public final class SpearAbilities {
         final double radius;
         final int durationTicks;
         final int spearCount;
+        final List<UUID> assignedTargets = new ArrayList<>();
         final List<FallingSpear> falling = new ArrayList<>();
         final Set<UUID> damagedTargets = new HashSet<>();
         final Set<UUID> slowedTargets = new HashSet<>();
@@ -139,7 +141,12 @@ public final class SpearAbilities {
         int count = Math.max(1, Math.min(64, plugin.getConfig().getInt("spear.shower-spear-count", 12)));
         int duration = Math.max(1, Math.min(30, plugin.getConfig().getInt("spear.shower-duration-seconds", 3))) * 20;
         Location center = player.getLocation().clone();
+        List<LivingEntity> eligibleTargets = plugin.getProtection().nearby(player, radius).stream()
+                .filter(target -> target.getWorld() == center.getWorld()
+                        && target.getLocation().distanceSquared(center) <= radius * radius).toList();
+        count = eligibleTargets.size() > 10 ? 30 : 15;
         ShowerState state = new ShowerState(player, center, radius, duration, count);
+        for (LivingEntity target : eligibleTargets) state.assignedTargets.add(target.getUniqueId());
         ItemStack held = player.getInventory().getItemInMainHand();
         if (!plugin.getWeapons().isSpear(held)) return;
         state.originalWeapon = held.clone();
@@ -300,13 +307,26 @@ public final class SpearAbilities {
     }
 
     private void spawnFallingSpear(ShowerState state) {
+        UUID assignedTarget = state.nextSpear < state.assignedTargets.size() ? state.assignedTargets.get(state.nextSpear) : null;
         Location landing = null;
-        for (int attempt = 0; attempt < 16 && landing == null; attempt++) {
-            double angle = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
-            double distance = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * state.radius * .94;
-            double x = state.center.getX() + Math.cos(angle) * distance;
-            double z = state.center.getZ() + Math.sin(angle) * distance;
-            landing = safeGround(state.world, x, z, state.center.getBlockY());
+        if (assignedTarget != null) {
+            Entity targetEntity = Bukkit.getEntity(assignedTarget);
+            if (targetEntity instanceof LivingEntity target && target.isValid() && !target.isDead()
+                    && target.getWorld() == state.world && plugin.getProtection().canTarget(Bukkit.getPlayer(state.owner), target)) {
+                Location targetLocation = target.getLocation();
+                landing = safeGround(state.world, targetLocation.getX(), targetLocation.getZ(), targetLocation.getBlockY());
+                if (landing == null) landing = targetLocation.clone();
+            }
+        }
+        // Random positions are reserved only for unassigned bonus spears.
+        if (assignedTarget == null) {
+            for (int attempt = 0; attempt < 16 && landing == null; attempt++) {
+                double angle = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
+                double distance = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * state.radius * .94;
+                double x = state.center.getX() + Math.cos(angle) * distance;
+                double z = state.center.getZ() + Math.sin(angle) * distance;
+                landing = safeGround(state.world, x, z, state.center.getBlockY());
+            }
         }
         if (landing == null) {
             plugin.getLogger().fine("SPEAR SHOWER could not find a safe landing surface for scheduled spear " + (state.nextSpear + 1));
@@ -328,7 +348,7 @@ public final class SpearAbilities {
             entity.setTeleportDuration(1);
         });
         setFallingSpearPose(display, 0);
-        state.falling.add(new FallingSpear(display.getUniqueId(), spawn));
+        state.falling.add(new FallingSpear(display.getUniqueId(), spawn, assignedTarget));
     }
 
     /** GOD SPEAR model local +Y points down for every falling spear. */
@@ -351,6 +371,19 @@ public final class SpearAbilities {
                 continue;
             }
             Location next = display.getLocation().clone().subtract(0, speed, 0);
+            if (spear.targetId != null) {
+                Entity tracked = Bukkit.getEntity(spear.targetId);
+                if (tracked instanceof LivingEntity movingTarget && movingTarget.isValid() && !movingTarget.isDead()
+                        && movingTarget.getWorld() == state.world
+                        && plugin.getProtection().canTarget(owner, movingTarget)) {
+                    Location movingAt = movingTarget.getLocation();
+                    double dx = movingAt.getX() - next.getX(), dz = movingAt.getZ() - next.getZ();
+                    double horizontal = Math.sqrt(dx * dx + dz * dz);
+                    double maxTrackStep = Math.max(.35, speed * 1.5);
+                    if (horizontal > maxTrackStep) { dx *= maxTrackStep / horizontal; dz *= maxTrackStep / horizontal; }
+                    next.add(dx, 0, dz);
+                }
+            }
             Location sample = next.clone();
             Block block = sample.getBlock();
             if (block.getType().isSolid() || block.isLiquid()) {
