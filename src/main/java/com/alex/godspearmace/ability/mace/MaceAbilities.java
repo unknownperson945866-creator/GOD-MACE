@@ -30,6 +30,7 @@ public final class MaceAbilities {
     private final Set<UUID> thunderTriggerLock = new HashSet<>();
     private final Map<UUID, BukkitTask> angelTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> angelExpiryTasks = new HashMap<>();
+    private final Map<UUID, Long> angelDebugTimes = new HashMap<>();
     private final Set<UUID> groundBreakerLock = new HashSet<>();
     private final Set<UUID> internalDamage = new HashSet<>();
     private final Map<UUID, List<UUID>> guards = new HashMap<>();
@@ -56,15 +57,15 @@ public final class MaceAbilities {
         if (!plugin.maceEnabled("angel-aura") || !player.isOnline() || player.isDead()) return;
         UUID id = player.getUniqueId();
         if (!holdsMace(player)) {
-            angelDebug("check rejected for " + player.getName() + ": GOD MACE is not in either hand");
+            angelDebug(id, "check rejected for " + player.getName() + ": GOD MACE is not in either hand", false);
             return;
         }
         double threshold = Math.max(1.0, plugin.getConfig().getDouble("mace.angel-aura.low-health-threshold", 6.0));
         if (player.getHealth() > threshold + 1.0) lowHealthTriggered.remove(id);
         int required = Math.max(1, plugin.getConfig().getInt("mace.angel-aura.required-player-kills", 5));
-        angelDebug("progress " + player.getName() + "=" + angelKillProgress(player) + "/" + required
+        angelDebug(id, "progress " + player.getName() + "=" + angelKillProgress(player) + "/" + required
                 + ", health=" + player.getHealth() + ", cooldown=" + plugin.getCooldowns().remaining(id, "mace_angel_aura") + "s"
-                + ", active=" + angelActive.contains(id));
+                + ", active=" + angelActive.contains(id), false);
         if (player.getHealth() <= threshold && !lowHealthTriggered.contains(id)
                 && tryActivateAngelAura(player, "LOW HEALTH")) lowHealthTriggered.add(id);
         if (angelKillProgress(player) >= required) tryActivateAngelAura(player, "5 KILLS");
@@ -72,7 +73,7 @@ public final class MaceAbilities {
 
     public void onEligiblePlayerKill(Player killer) {
         if (!plugin.maceEnabled("angel-aura") || !holdsMace(killer)) {
-            angelDebug("kill progression rejected for " + killer.getName() + ": GOD MACE not held or ability disabled");
+            angelDebug(killer.getUniqueId(), "kill progression rejected for " + killer.getName() + ": GOD MACE not held or ability disabled", true);
             return;
         }
         UUID id = killer.getUniqueId();
@@ -83,23 +84,27 @@ public final class MaceAbilities {
         checkAngelAura(killer);
     }
 
-    private void angelDebug(String message) {
-        if (plugin.getConfig().getBoolean("mace.angel-aura.debug", false))
-            plugin.getLogger().info("[Angel Aura] " + message);
+    private void angelDebug(UUID id, String message, boolean force) {
+        if (!plugin.getConfig().getBoolean("mace.angel-aura.debug", true)) return;
+        long now = System.currentTimeMillis();
+        long previous = angelDebugTimes.getOrDefault(id, 0L);
+        if (!force && now - previous < 2000L) return;
+        angelDebugTimes.put(id, now);
+        plugin.getLogger().info("[Angel Aura] " + message);
     }
     private boolean tryActivateAngelAura(Player player, String reason) {
         UUID id = player.getUniqueId();
         if (!holdsMace(player)) {
-            angelDebug("activation rejected for " + player.getName() + " (" + reason + "): GOD MACE not held");
+            angelDebug(id, "activation rejected for " + player.getName() + " (" + reason + "): GOD MACE not held", false);
             return false;
         }
         if (angelActive.contains(id)) {
-            angelDebug("activation rejected for " + player.getName() + " (" + reason + "): aura already active");
+            angelDebug(id, "activation rejected for " + player.getName() + " (" + reason + "): aura already active", false);
             return false;
         }
         if (!plugin.getCooldowns().ready(id, "mace_angel_aura")) {
-            angelDebug("activation rejected for " + player.getName() + " (" + reason + "): cooldown "
-                    + plugin.getCooldowns().remaining(id, "mace_angel_aura") + "s");
+            angelDebug(id, "activation rejected for " + player.getName() + " (" + reason + "): cooldown "
+                    + plugin.getCooldowns().remaining(id, "mace_angel_aura") + "s", false);
             return false;
         }
         int durationSeconds = Math.max(1, plugin.getConfig().getInt("mace.angel-aura.duration-seconds", 10));
@@ -134,9 +139,9 @@ public final class MaceAbilities {
         angelActive.add(id);
         if (player.getHealth() <= plugin.getConfig().getDouble("mace.angel-aura.low-health-threshold", 6.0)) lowHealthTriggered.add(id);
         player.sendMessage("§6✦ ANGEL AURA ACTIVATED — " + reason);
-        angelDebug("activated for " + player.getName() + " — " + reason + "; next cooldown="
+        angelDebug(id, "activated for " + player.getName() + " — " + reason + "; next cooldown="
                 + plugin.getConfig().getLong("mace.angel-aura.cooldown-seconds", 180) + "s; remaining kill progress="
-                + angelKillProgress(player));
+                + angelKillProgress(player), true);
         player.getWorld().playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE,
                 (float) plugin.getConfig().getDouble("mace.angel-aura.sound-volume", 1.0),
                 (float) plugin.getConfig().getDouble("mace.angel-aura.sound-pitch", 1.2));
@@ -399,7 +404,7 @@ public final class MaceAbilities {
     }
 
     public void cleanupOwner(UUID owner) {
-        hitWindows.remove(owner); chains.remove(owner); lastHit.remove(owner); groundBreakerLock.remove(owner); internalDamage.remove(owner); thunderTriggerLock.remove(owner);
+        hitWindows.remove(owner); chains.remove(owner); lastHit.remove(owner); groundBreakerLock.remove(owner); internalDamage.remove(owner); thunderTriggerLock.remove(owner); angelDebugTimes.remove(owner);
         stopAngelAura(owner); lowHealthTriggered.remove(owner);
         Player player = Bukkit.getPlayer(owner);
         if (player != null) removeOwnedDivineEffects(player);

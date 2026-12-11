@@ -11,7 +11,7 @@ public final class AuraManager {
   if(!mace&&!spear){stop(p.getUniqueId());return;} Location l=p.getLocation().add(0,1,0);
   if(mace)p.getWorld().spawnParticle(Particle.SOUL,l,3,.35,.55,.35,.01);
   if(spear)p.getWorld().spawnParticle(Particle.LAVA,l,1,.35,.55,.35,0);
-  p.getWorld().spawnParticle(Particle.FLAME,l,2,.3,.5,.3,.005);
+  if(mace&&spear)p.getWorld().spawnParticle(Particle.FLAME,l,2,.3,.5,.3,.005);
  },1L,Math.max(2,plugin.getConfig().getLong("general.aura-period-ticks",10))); tasks.put(p.getUniqueId(),t); }
  public void stop(UUID id){BukkitTask t=tasks.remove(id);if(t!=null)t.cancel();} public void stopAll(){tasks.values().forEach(BukkitTask::cancel);tasks.clear();}
 }

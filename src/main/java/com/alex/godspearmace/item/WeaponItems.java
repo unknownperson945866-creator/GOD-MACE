@@ -104,9 +104,12 @@ public final class WeaponItems {
         Inventory enderChest = player.getEnderChest();
         for (int slot = 0; slot < enderChest.getSize(); slot++) {
             ItemStack stack = enderChest.getItem(slot);
-            if (isMace(stack) && ensureWindBurst(stack)) {
-                enderChest.setItem(slot, stack);
-                migrated++;
+            if (isMace(stack)) {
+                if (observed == null) observed = stack;
+                if (ensureWindBurst(stack)) {
+                    enderChest.setItem(slot, stack);
+                    migrated++;
+                }
             }
         }
 

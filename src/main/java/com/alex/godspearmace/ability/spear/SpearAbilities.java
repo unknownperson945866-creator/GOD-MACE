@@ -750,7 +750,9 @@ public final class SpearAbilities {
                 || plugin.getWeapons().isSpear(player.getInventory().getItemInOffHand())) return;
         // The real weapon is escrowed during its own shower; let that animation finish.
         if (showersByOwner.containsKey(player.getUniqueId())) return;
-        clearPlayer(player.getUniqueId());
+        // Only release effects owned by this wielder. Do not clear Slowness that
+        // another player's active shower legitimately applied to this player.
+        releaseShadow(player.getUniqueId());
     }
 
     public void clearPlayer(UUID id) { clearPlayer(id, null); }
