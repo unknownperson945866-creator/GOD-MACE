@@ -201,6 +201,12 @@ public final class WeaponListener implements Listener {
         if (plugin.getWeapons().ensureWindBurst(current)) event.setCurrentItem(current);
         if (plugin.getWeapons().ensureWindBurst(cursor)) event.setCursor(cursor);
         if(event.getAction()==InventoryAction.CLONE_STACK && plugin.getWeapons().isGodWeapon(current)){event.setCancelled(true);return;}
+        if (event.isShiftClick() && event.getClickedInventory() == player.getInventory()
+                && plugin.getWeapons().isGodWeapon(current)
+                && alreadyHas(player, plugin.getWeapons().identity(current), player.getInventory(), event.getSlot())) {
+            event.setCancelled(true);
+            return;
+        }
         // Picking a weapon out of a chest/ender chest onto the cursor must not
         // create a second copy when the player already has that weapon.
         if (plugin.getWeapons().isGodWeapon(current) && event.getClickedInventory() != player.getInventory()) {

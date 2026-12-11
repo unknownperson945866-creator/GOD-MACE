@@ -28,7 +28,13 @@ public final class GodSpearMacePlugin extends JavaPlugin {
   getServer().getScheduler().runTask(this,()->Bukkit.getOnlinePlayers().forEach(weapons::migratePlayerInventory));
   if(getConfig().getBoolean("resource-pack.enabled",true)){copyPackResources();try{packServer.generate();}catch(Exception ex){getLogger().warning("Resource pack generation: "+ex.getMessage());}}
   getServer().getScheduler().runTaskTimer(this,()->{for(var p:Bukkit.getOnlinePlayers())maceAbilities.checkAngelAura(p);},20L,5L);
-  getServer().getScheduler().runTaskTimer(this,()->{for(var p:Bukkit.getOnlinePlayers()){if(!p.isDead()&&(weapons.isGodWeapon(p.getInventory().getItemInMainHand())||weapons.isGodWeapon(p.getInventory().getItemInOffHand()))){if(getConfig().getBoolean("general.saturation",true)){p.setFoodLevel(20);p.setSaturation(20);}auraManager.start(p);}else auraManager.stop(p.getUniqueId());}},20L,20L);
+  getServer().getScheduler().runTaskTimer(this,()->{for(var p:Bukkit.getOnlinePlayers()){
+   boolean mace=weapons.isMace(p.getInventory().getItemInMainHand())||weapons.isMace(p.getInventory().getItemInOffHand());
+   boolean spear=weapons.isSpear(p.getInventory().getItemInMainHand())||weapons.isSpear(p.getInventory().getItemInOffHand());
+   if(!mace)maceAbilities.releaseIfNotHeld(p);
+   if(!spear)spearAbilities.releaseIfNotHeld(p);
+   if(!p.isDead()&&(mace||spear)){if(getConfig().getBoolean("general.saturation",true)){p.setFoodLevel(20);p.setSaturation(20);}auraManager.start(p);}else auraManager.stop(p.getUniqueId());
+  }},20L,20L);
   getLogger().info("GOD SPEAR MACE enabled. Native Paper 1.21.11 NETHERITE_SPEAR material is in use.");
  }
  public void loadAbilityConfigs(){maceConfig=YamlConfiguration.loadConfiguration(new File(getDataFolder(),"mace.yml"));spearConfig=YamlConfiguration.loadConfiguration(new File(getDataFolder(),"spear.yml"));}

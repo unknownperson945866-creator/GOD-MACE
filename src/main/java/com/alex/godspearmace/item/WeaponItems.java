@@ -101,6 +101,15 @@ public final class WeaponItems {
             player.setItemOnCursor(cursor);
         }
 
+        Inventory enderChest = player.getEnderChest();
+        for (int slot = 0; slot < enderChest.getSize(); slot++) {
+            ItemStack stack = enderChest.getItem(slot);
+            if (isMace(stack) && ensureWindBurst(stack)) {
+                enderChest.setItem(slot, stack);
+                migrated++;
+            }
+        }
+
         if (observed != null && runtimeLoggedPlayers.add(player.getUniqueId())) {
             ItemStack held = inventory.getItemInMainHand();
             if (!isMace(held)) held = observed;
