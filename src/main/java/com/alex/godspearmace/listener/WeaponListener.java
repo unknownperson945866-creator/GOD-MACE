@@ -15,8 +15,6 @@ import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.inventory.*;
-import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.block.BlockState;
 import org.bukkit.persistence.PersistentDataType;
 import java.util.*;
 
@@ -182,19 +180,7 @@ public final class WeaponListener implements Listener {
     }
 
     @EventHandler public void migrateLoadedChunk(ChunkLoadEvent event) {
-        for (Entity entity : event.getChunk().getEntities()) {
-            if (!(entity instanceof Item dropped)) continue;
-            ItemStack stack = dropped.getItemStack();
-            if (plugin.getWeapons().ensureWindBurst(stack)) dropped.setItemStack(stack);
-        }
-        for (BlockState state : event.getChunk().getTileEntities()) {
-            if (!(state instanceof InventoryHolder holder)) continue;
-            Inventory inventory = holder.getInventory();
-            for (int slot = 0; slot < inventory.getSize(); slot++) {
-                ItemStack stack = inventory.getItem(slot);
-                if (plugin.getWeapons().ensureWindBurst(stack)) inventory.setItem(slot, stack);
-            }
-        }
+        plugin.getWeapons().migrateLoadedChunk(event.getChunk());
     }
 
     private boolean alreadyHas(Player player, String identity, Inventory exceptInventory, int exceptSlot) {

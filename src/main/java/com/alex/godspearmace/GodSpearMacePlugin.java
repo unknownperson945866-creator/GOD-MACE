@@ -11,6 +11,8 @@ import com.alex.godspearmace.protection.TargetProtection;
 import com.alex.godspearmace.resourcepack.PackServer;
 import com.alex.godspearmace.util.Cooldowns;
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.World;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -25,7 +27,10 @@ public final class GodSpearMacePlugin extends JavaPlugin {
  private WeaponItems weapons; private TargetProtection protection; private Cooldowns cooldowns; private AuraManager auraManager; private MaceAbilities maceAbilities; private SpearAbilities spearAbilities; private WeaponGui gui; private PackServer packServer; private FileConfiguration maceConfig,spearConfig;
  @Override public void onEnable(){saveDefaultConfig();for(String f:new String[]{"messages.yml","mace.yml","spear.yml","gui.yml"})saveResource(f,false);loadAbilityConfigs();weapons=new WeaponItems(this);protection=new TargetProtection(this);cooldowns=new Cooldowns();auraManager=new AuraManager(this);maceAbilities=new MaceAbilities(this);spearAbilities=new SpearAbilities(this);gui=new WeaponGui(this);packServer=new PackServer(this);
   Bukkit.getPluginManager().registerEvents(new WeaponListener(this),this);Bukkit.getPluginManager().registerEvents(gui,this);GodItemCommand cmd=new GodItemCommand(this);getCommand("goditem").setExecutor(cmd);getCommand("goditem").setTabCompleter(cmd);
-  getServer().getScheduler().runTask(this,()->Bukkit.getOnlinePlayers().forEach(weapons::migratePlayerInventory));
+  getServer().getScheduler().runTask(this,()->{
+   Bukkit.getOnlinePlayers().forEach(weapons::migratePlayerInventory);
+   for(World world:Bukkit.getWorlds())for(Chunk chunk:world.getLoadedChunks())weapons.migrateLoadedChunk(chunk);
+  });
   if(getConfig().getBoolean("resource-pack.enabled",true)){copyPackResources();try{packServer.generate();}catch(Exception ex){getLogger().warning("Resource pack generation: "+ex.getMessage());}}
   getServer().getScheduler().runTaskTimer(this,()->{for(var p:Bukkit.getOnlinePlayers())maceAbilities.checkAngelAura(p);},20L,5L);
   getServer().getScheduler().runTaskTimer(this,()->{for(var p:Bukkit.getOnlinePlayers()){

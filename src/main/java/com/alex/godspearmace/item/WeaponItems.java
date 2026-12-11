@@ -2,6 +2,11 @@ package com.alex.godspearmace.item;
 
 import com.alex.godspearmace.GodSpearMacePlugin;
 import org.bukkit.Material;
+import org.bukkit.Chunk;
+import org.bukkit.block.BlockState;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Inventory;
@@ -129,6 +134,24 @@ public final class WeaponItems {
                     + ", enchantment=" + Enchantment.WIND_BURST.getKey()
                     + ", level=" + (meta == null ? 0 : meta.getEnchantLevel(Enchantment.WIND_BURST))
                     + ", migrated-items=" + migrated);
+        }
+    }
+
+    /** Idempotently migrate legacy Maces in already-loaded world containers and item entities. */
+    public void migrateLoadedChunk(Chunk chunk) {
+        if (chunk == null) return;
+        for (Entity entity : chunk.getEntities()) {
+            if (!(entity instanceof Item dropped)) continue;
+            ItemStack stack = dropped.getItemStack();
+            if (ensureWindBurst(stack)) dropped.setItemStack(stack);
+        }
+        for (BlockState state : chunk.getTileEntities()) {
+            if (!(state instanceof InventoryHolder holder)) continue;
+            org.bukkit.inventory.Inventory inventory = holder.getInventory();
+            for (int slot = 0; slot < inventory.getSize(); slot++) {
+                ItemStack stack = inventory.getItem(slot);
+                if (ensureWindBurst(stack)) inventory.setItem(slot, stack);
+            }
         }
     }
 
