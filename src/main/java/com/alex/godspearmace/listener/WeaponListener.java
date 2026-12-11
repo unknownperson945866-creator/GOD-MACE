@@ -36,8 +36,10 @@ public final class WeaponListener implements Listener {
                     if (plugin.getCooldowns().ready(player.getUniqueId(), "mace_beyond")) plugin.getMaceAbilities().beyond(player);
                     else player.sendMessage("§cBeyond cooldown: "+plugin.getCooldowns().remaining(player.getUniqueId(), "mace_beyond")+"s");
                 } else plugin.getMaceAbilities().windCharge(player);
-            } else if (player.isSneaking()) {
-                event.setCancelled(true); plugin.getSpearAbilities().shadow(player);
+            } else {
+                event.setCancelled(true);
+                if (player.isSneaking()) plugin.getSpearAbilities().shadow(player);
+                else plugin.getSpearAbilities().spearShower(player);
             }
         }
     }
@@ -156,7 +158,6 @@ public final class WeaponListener implements Listener {
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void pickup(EntityPickupItemEvent event) {
-        if(event.getItem().getPersistentDataContainer().has(new NamespacedKey(plugin,"spear_throw_owner"),PersistentDataType.STRING)){event.setCancelled(true);return;}
         if(!(event.getEntity() instanceof Player player)) { if(plugin.getWeapons().isGodWeapon(event.getItem().getItemStack())) event.setCancelled(true); return; }
         String id=plugin.getWeapons().identity(event.getItem().getItemStack());
         if(id!=null && alreadyHas(player,id,null,-1)) event.setCancelled(true);
@@ -167,7 +168,6 @@ public final class WeaponListener implements Listener {
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void hopperPickup(InventoryPickupItemEvent event) {
-        if (event.getItem().getPersistentDataContainer().has(new NamespacedKey(plugin,"spear_throw_owner"),PersistentDataType.STRING)) { event.setCancelled(true); return; }
         String id=plugin.getWeapons().identity(event.getItem().getItemStack());
         if(id!=null) for(ItemStack existing:event.getInventory().getContents()) if(id.equals(plugin.getWeapons().identity(existing))) { event.setCancelled(true); return; }
     }
