@@ -365,7 +365,7 @@ public final class SpearAbilities {
                 if (!(candidate instanceof LivingEntity target) || !target.isValid() || target.isDead()
                         || !plugin.getProtection().canTarget(owner, target)) continue;
                 if (!state.damagedTargets.add(target.getUniqueId())) continue;
-                target.damage(damage, owner);
+                plugin.getMaceAbilities().applyAbilityDamage(owner, target, damage);
                 Location hit = target.getLocation().clone().add(0, Math.max(.5, target.getHeight() * .55), 0);
                 impactShowerSpear(state, hit);
                 impacted = true;
