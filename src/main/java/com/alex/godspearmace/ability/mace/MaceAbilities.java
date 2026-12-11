@@ -322,9 +322,15 @@ public final class MaceAbilities {
                     .build();
             double healthBefore = target.getHealth();
             double absorptionBefore = target.getAbsorptionAmount();
+            boolean totemBefore = target instanceof Player victim
+                    && (victim.getInventory().getItemInMainHand().getType() == Material.TOTEM_OF_UNDYING
+                    || victim.getInventory().getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING);
             target.damage(amount, source);
+            boolean totemConsumed = target instanceof Player victim && totemBefore
+                    && victim.getInventory().getItemInMainHand().getType() != Material.TOTEM_OF_UNDYING
+                    && victim.getInventory().getItemInOffHand().getType() != Material.TOTEM_OF_UNDYING;
             return target.isDead() || target.getHealth() < healthBefore
-                    || target.getAbsorptionAmount() < absorptionBefore;
+                    || target.getAbsorptionAmount() < absorptionBefore || totemConsumed;
         } finally {
             if (!alreadyInternal) internalDamage.remove(ownerId);
         }
@@ -410,6 +416,7 @@ public final class MaceAbilities {
         UUID owner = player.getUniqueId();
         stopAngelAura(owner);
         lowHealthTriggered.remove(owner);
+        angelDebugTimes.remove(owner);
         removeOwnedDivineEffects(player);
         hitWindows.remove(owner);
         chains.remove(owner);
