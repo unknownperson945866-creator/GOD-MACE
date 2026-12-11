@@ -230,9 +230,35 @@ public final class MaceAbilities {
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, .8f, .8f);
     }
 
+    /**
+     * Single entry point for scripted GOD SPEAR / GOD MACE ability damage.
+     * Eligible player targets lose exactly 10 health points (5 hearts), bypassing
+     * armour and absorption. Non-player targets retain their configured damage.
+     * Protection and invulnerability are checked before either damage path.
+     */
+    public boolean applyAbilityDamage(Player owner, LivingEntity target, double amount) {
+        if (owner == null || target == null || !owner.isOnline() || !target.isValid() || target.isDead()
+                || target.isInvulnerable() || !plugin.getProtection().canTarget(owner, target)) return false;
+        UUID ownerId = owner.getUniqueId();
+        boolean alreadyInternal = internalDamage.contains(ownerId);
+        internalDamage.add(ownerId);
+        try {
+            if (target instanceof Player victim) {
+                double before = victim.getHealth();
+                if (before <= 0) return false;
+                victim.setHealth(Math.max(0.0, before - 10.0));
+                return true;
+            }
+            if (amount <= 0) return false;
+            target.damage(amount, owner);
+            return true;
+        } finally {
+            if (!alreadyInternal) internalDamage.remove(ownerId);
+        }
+    }
+
     private void abilityDamage(Player owner, LivingEntity target, double amount) {
-        internalDamage.add(owner.getUniqueId());
-        try { target.damage(amount, owner); } finally { internalDamage.remove(owner.getUniqueId()); }
+        applyAbilityDamage(owner, target, amount);
     }
     public boolean isInternalDamage(Player player) { return internalDamage.contains(player.getUniqueId()); }
 
