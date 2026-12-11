@@ -44,10 +44,6 @@ public final class WeaponListener implements Listener {
         }
     }
 
-    @EventHandler public void spearRelease(PlayerStopUsingItemEvent event) {
-        if (plugin.getWeapons().isSpear(event.getItem())) plugin.getSpearAbilities().throwSpear(event.getPlayer(), event.getItem());
-    }
-
     @EventHandler(priority=EventPriority.HIGHEST)
     public void leftClick(PlayerArmSwingEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
@@ -89,13 +85,8 @@ public final class WeaponListener implements Listener {
 
         }
         if (event.getEntity() instanceof Player && (plugin.getWeapons().isMace(killer.getInventory().getItemInMainHand()) || plugin.getWeapons().isMace(killer.getInventory().getItemInOffHand()))) plugin.getMaceAbilities().onEligiblePlayerKill(killer);
-        if ((plugin.getWeapons().isSpear(killer.getInventory().getItemInMainHand()) || plugin.getSpearAbilities().isThrowing(killer.getUniqueId())) && plugin.spearEnabled("lunge")) plugin.getSpearAbilities().onKill(killer);
+        if ((plugin.getWeapons().isSpear(killer.getInventory().getItemInMainHand()) || plugin.getWeapons().isSpear(killer.getInventory().getItemInOffHand())) && plugin.spearEnabled("lunge")) plugin.getSpearAbilities().onKill(killer);
     }
-    @EventHandler public void recoverSavedSpearDisplays(ChunkLoadEvent event) {
-        for (Entity entity : event.getChunk().getEntities())
-            if (entity instanceof ItemDisplay display) plugin.getSpearAbilities().recoverOrphanedThrowDisplay(display);
-    }
-
     @EventHandler public void join(PlayerJoinEvent event) { plugin.getAuraManager().start(event.getPlayer()); if(plugin.getConfig().getBoolean("resource-pack.send-on-join",true))plugin.getPackServer().send(event.getPlayer()); }
     @EventHandler public void quit(PlayerQuitEvent event) {
         UUID id=event.getPlayer().getUniqueId(); plugin.getAuraManager().stop(id); plugin.getMaceAbilities().cleanupOwner(id); plugin.getSpearAbilities().clearPlayer(id); plugin.getCooldowns().clear(id); spearSwing.remove(id);
