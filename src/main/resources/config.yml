@@ -23,6 +23,7 @@ mace:
     effect-level: 5
     healing-burst: 8.0
     cooldown-seconds: 180
+    debug: false
     particle-period-ticks: 5
     sound-volume: 1.0
     sound-pitch: 1.2
