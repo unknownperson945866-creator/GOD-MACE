@@ -190,12 +190,18 @@ public final class SpearAbilities {
     }
 
     private void spawnFallingSpear(ShowerState state) {
-        double angle = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
-        double distance = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * state.radius * .94;
-        double x = state.center.getX() + Math.cos(angle) * distance;
-        double z = state.center.getZ() + Math.sin(angle) * distance;
-        Location landing = safeGround(state.world, x, z, state.center.getBlockY());
-        if (landing == null) return;
+        Location landing = null;
+        for (int attempt = 0; attempt < 16 && landing == null; attempt++) {
+            double angle = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
+            double distance = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * state.radius * .94;
+            double x = state.center.getX() + Math.cos(angle) * distance;
+            double z = state.center.getZ() + Math.sin(angle) * distance;
+            landing = safeGround(state.world, x, z, state.center.getBlockY());
+        }
+        if (landing == null) {
+            plugin.getLogger().fine("SPEAR SHOWER could not find a safe landing surface for scheduled spear " + (state.nextSpear + 1));
+            return;
+        }
         double height = Math.max(4.0, Math.min(48.0, plugin.getConfig().getDouble("spear.shower-spawn-height", 14.0)));
         Location spawn = landing.clone().add(0, height, 0);
         ItemStack visualItem = plugin.getWeapons().createSpear();
@@ -291,7 +297,8 @@ public final class SpearAbilities {
             insideNow.add(targetId);
             OwnedSlowness owned = ownedSlowness.get(targetId);
             PotionEffect current = living.getPotionEffect(PotionEffectType.SLOWNESS);
-            if (owned != null && owned.owner.equals(state.owner)) {
+            if (owned != null && !owned.owner.equals(state.owner)) continue;
+            if (owned != null) {
                 if (current != null && current.getAmplifier() == owned.amplifier
                         && current.getDuration() <= owned.durationTicks + 1) {
                     living.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, duration,
