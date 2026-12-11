@@ -118,11 +118,6 @@ public final class WeaponListener implements Listener {
         if(plugin.getConfig().getBoolean("resource-pack.send-on-join",true))plugin.getPackServer().send(event.getPlayer());
     }
 
-    @EventHandler public void heldSlot(PlayerItemHeldEvent event) {
-        plugin.getServer().getScheduler().runTaskLater(plugin,
-                () -> plugin.getWeapons().migratePlayerInventory(event.getPlayer()), 1L);
-    }
-
     private void refreshHeldWeaponState(Player player) {
         if (player == null || !player.isOnline()) return;
         boolean mace = plugin.getWeapons().isMace(player.getInventory().getItemInMainHand())

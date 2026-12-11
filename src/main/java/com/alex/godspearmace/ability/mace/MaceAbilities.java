@@ -78,7 +78,7 @@ public final class MaceAbilities {
         }
         UUID id = killer.getUniqueId();
         int required = Math.max(1, plugin.getConfig().getInt("mace.angel-aura.required-player-kills", 5));
-        angelKillProgress.put(id, Math.min(required, angelKillProgress(id) + 1));
+        angelKillProgress.put(id, Math.min(required, angelKillProgress(killer) + 1));
         saveAngelProgress();
         killer.sendMessage("§6Angel Aura progression: §f" + angelKillProgress(killer) + "/" + required);
         checkAngelAura(killer);
