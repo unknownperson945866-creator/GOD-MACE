@@ -123,21 +123,74 @@ public final class WeaponListener implements Listener {
                 () -> plugin.getWeapons().migratePlayerInventory(event.getPlayer()), 1L);
     }
 
-    @EventHandler public void quit(PlayerQuitEvent event) {
-        UUID id=event.getPlayer().getUniqueId(); plugin.getAuraManager().stop(id); plugin.getMaceAbilities().cleanupOwner(id); plugin.getSpearAbilities().clearPlayer(id); plugin.getCooldowns().clear(id); spearSwing.remove(id);
-    }
-    @EventHandler public void deathPlayer(PlayerDeathEvent event) { plugin.getAuraManager().stop(event.getEntity().getUniqueId()); plugin.getSpearAbilities().clearPlayer(event.getEntity().getUniqueId(), event.getDrops()); }
-    @EventHandler public void world(PlayerChangedWorldEvent event) { plugin.getSpearAbilities().clearPlayer(event.getPlayer().getUniqueId()); plugin.getAuraManager().stop(event.getPlayer().getUniqueId()); plugin.getAuraManager().start(event.getPlayer()); }
-    @EventHandler public void saturation(PlayerItemHeldEvent event) {
-        plugin.getServer().getScheduler().runTaskLater(plugin,()->{Player player=event.getPlayer();
-            if(plugin.getWeapons().isGodWeapon(player.getInventory().getItemInMainHand())||plugin.getWeapons().isGodWeapon(player.getInventory().getItemInOffHand())){player.setFoodLevel(20);player.setSaturation(20);plugin.getAuraManager().start(player);}else plugin.getAuraManager().stop(player.getUniqueId());
-        },1L);
+    private void refreshHeldWeaponState(Player player) {
+        if (player == null || !player.isOnline()) return;
+        boolean mace = plugin.getWeapons().isMace(player.getInventory().getItemInMainHand())
+                || plugin.getWeapons().isMace(player.getInventory().getItemInOffHand());
+        boolean spear = plugin.getWeapons().isSpear(player.getInventory().getItemInMainHand())
+                || plugin.getWeapons().isSpear(player.getInventory().getItemInOffHand());
+        if (!mace) plugin.getMaceAbilities().releaseIfNotHeld(player);
+        if (!spear) plugin.getSpearAbilities().releaseIfNotHeld(player);
+        if (mace || spear) plugin.getAuraManager().start(player);
+        else plugin.getAuraManager().stop(player.getUniqueId());
     }
 
-    private boolean alreadyHas(Player player,String identity,Inventory exceptInventory,int exceptSlot) {
-        for(int slot=0;slot<player.getInventory().getSize();slot++) {
-            if(exceptInventory==player.getInventory() && slot==exceptSlot) continue;
-            if(identity.equals(plugin.getWeapons().identity(player.getInventory().getItem(slot)))) return true;
+    @EventHandler public void quit(PlayerQuitEvent event) {
+        UUID id=event.getPlayer().getUniqueId();
+        plugin.getAuraManager().stop(id);
+        plugin.getMaceAbilities().cleanupOwner(id);
+        plugin.getSpearAbilities().clearPlayer(id);
+        plugin.getCooldowns().clear(id);
+        spearSwing.remove(id);
+    }
+    @EventHandler public void deathPlayer(PlayerDeathEvent event) {
+        UUID id=event.getEntity().getUniqueId();
+        plugin.getAuraManager().stop(id);
+        plugin.getMaceAbilities().cleanupOwner(id);
+        plugin.getSpearAbilities().clearPlayer(id, event.getDrops());
+    }
+    @EventHandler public void world(PlayerChangedWorldEvent event) {
+        UUID id=event.getPlayer().getUniqueId();
+        plugin.getMaceAbilities().cleanupOwner(id);
+        plugin.getSpearAbilities().clearPlayer(id);
+        plugin.getAuraManager().stop(id);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> refreshHeldWeaponState(event.getPlayer()), 1L);
+    }
+    @EventHandler public void heldSlot(PlayerItemHeldEvent event) {
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            plugin.getWeapons().migratePlayerInventory(event.getPlayer());
+            refreshHeldWeaponState(event.getPlayer());
+        }, 1L);
+    }
+    @EventHandler public void dropWeapon(PlayerDropItemEvent event) {
+        Item dropped = event.getItemDrop();
+        ItemStack stack = dropped.getItemStack();
+        if (!plugin.getWeapons().isGodWeapon(stack)) return;
+        if (plugin.getWeapons().ensureWindBurst(stack)) dropped.setItemStack(stack);
+        // Do not cancel or remove the drop. The next tick sees the post-drop hands.
+        plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> refreshHeldWeaponState(event.getPlayer()), 1L);
+    }
+    @EventHandler public void spawnWeaponItem(ItemSpawnEvent event) {
+        Item dropped = event.getEntity();
+        ItemStack stack = dropped.getItemStack();
+        if (plugin.getWeapons().ensureWindBurst(stack)) dropped.setItemStack(stack);
+    }
+    @EventHandler public void openContainer(InventoryOpenEvent event) {
+        Inventory inventory = event.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (plugin.getWeapons().ensureWindBurst(stack)) inventory.setItem(slot, stack);
+        }
+    }
+
+    private boolean alreadyHas(Player player, String identity, Inventory exceptInventory, int exceptSlot) {
+        if (identity == null) return false;
+        for (Inventory inventory : List.of(player.getInventory(), player.getEnderChest())) {
+            for (int slot = 0; slot < inventory.getSize(); slot++) {
+                if (inventory == exceptInventory && slot == exceptSlot) continue;
+                if (identity.equals(plugin.getWeapons().identity(inventory.getItem(slot)))) return true;
+            }
         }
         return false;
     }
@@ -145,7 +198,19 @@ public final class WeaponListener implements Listener {
     public void inventoryClick(InventoryClickEvent event) {
         if(!(event.getWhoClicked() instanceof Player player)) return;
         ItemStack current=event.getCurrentItem(),cursor=event.getCursor();
+        if (plugin.getWeapons().ensureWindBurst(current)) event.setCurrentItem(current);
+        if (plugin.getWeapons().ensureWindBurst(cursor)) event.setCursor(cursor);
         if(event.getAction()==InventoryAction.CLONE_STACK && plugin.getWeapons().isGodWeapon(current)){event.setCancelled(true);return;}
+        // Picking a weapon out of a chest/ender chest onto the cursor must not
+        // create a second copy when the player already has that weapon.
+        if (plugin.getWeapons().isGodWeapon(current) && event.getClickedInventory() != player.getInventory()) {
+            Inventory source = event.getClickedInventory();
+            int sourceSlot = event.getSlot();
+            if (alreadyHas(player, plugin.getWeapons().identity(current), source, sourceSlot)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
         if(event.getClick()==ClickType.SWAP_OFFHAND) {
             String held=plugin.getWeapons().identity(current),off=plugin.getWeapons().identity(player.getInventory().getItemInOffHand());
             if(held!=null && held.equals(off)){event.setCancelled(true);return;}
@@ -171,29 +236,29 @@ public final class WeaponListener implements Listener {
             String id=plugin.getWeapons().identity(current);
             if(alreadyHas(player,id,null,-1)){event.setCancelled(true);return;}
         }
-        plugin.getServer().getScheduler().runTaskLater(plugin,
-                () -> plugin.getWeapons().migratePlayerInventory(player), 1L);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            plugin.getWeapons().migratePlayerInventory(player);
+            refreshHeldWeaponState(player);
+        }, 1L);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void inventoryDrag(InventoryDragEvent event) {
         if(!(event.getWhoClicked() instanceof Player player))return;
         String id=plugin.getWeapons().identity(event.getOldCursor()); if(id==null)return;
-        for(int raw:event.getRawSlots()) {
-            if(raw<event.getView().getTopInventory().getSize()) continue;
-            int slot=event.getView().convertSlot(raw);
-            if(alreadyHas(player,id,player.getInventory(),slot)){event.setCancelled(true);return;}
-        }
+        if (alreadyHas(player, id, null, -1)) { event.setCancelled(true); return; }
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> refreshHeldWeaponState(player), 1L);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void pickup(EntityPickupItemEvent event) {
         ItemStack picked = event.getItem().getItemStack();
-        plugin.getWeapons().ensureWindBurst(picked);
-        event.getItem().setItemStack(picked);
+        if (plugin.getWeapons().ensureWindBurst(picked)) event.getItem().setItemStack(picked);
         if(!(event.getEntity() instanceof Player player)) { if(plugin.getWeapons().isGodWeapon(picked)) event.setCancelled(true); return; }
         String id=plugin.getWeapons().identity(picked);
         if(id!=null && alreadyHas(player,id,null,-1)) event.setCancelled(true);
-        if (!event.isCancelled()) plugin.getServer().getScheduler().runTaskLater(plugin,
-                () -> plugin.getWeapons().migratePlayerInventory(player), 1L);
+        if (!event.isCancelled()) plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            plugin.getWeapons().migratePlayerInventory(player);
+            refreshHeldWeaponState(player);
+        }, 1L);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void pickEntity(PlayerPickEntityEvent event) {
@@ -201,7 +266,9 @@ public final class WeaponListener implements Listener {
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void hopperPickup(InventoryPickupItemEvent event) {
-        String id=plugin.getWeapons().identity(event.getItem().getItemStack());
+        ItemStack picked = event.getItem().getItemStack();
+        if (plugin.getWeapons().ensureWindBurst(picked)) event.getItem().setItemStack(picked);
+        String id=plugin.getWeapons().identity(picked);
         if(id!=null) for(ItemStack existing:event.getInventory().getContents()) if(id.equals(plugin.getWeapons().identity(existing))) { event.setCancelled(true); return; }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
@@ -213,6 +280,8 @@ public final class WeaponListener implements Listener {
     @EventHandler public void swapHands(PlayerSwapHandItemsEvent event) {
         String main=plugin.getWeapons().identity(event.getMainHandItem()),off=plugin.getWeapons().identity(event.getOffHandItem());
         if(main!=null && main.equals(off))event.setCancelled(true);
+        plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> refreshHeldWeaponState(event.getPlayer()), 1L);
     }
     @EventHandler public void guardTarget(EntityTargetLivingEntityEvent event) {
         String raw=event.getEntity().getPersistentDataContainer().get(new NamespacedKey(plugin,"guard_owner"),PersistentDataType.STRING);
