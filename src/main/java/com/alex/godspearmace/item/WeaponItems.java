@@ -14,9 +14,13 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class WeaponItems {
+    private final GodSpearMacePlugin plugin;
     private final NamespacedKey idKey;
     private final Set<UUID> runtimeLoggedPlayers = new HashSet<>();
-    public WeaponItems(GodSpearMacePlugin plugin) { idKey = new NamespacedKey(plugin, "god_weapon_id"); }
+    public WeaponItems(GodSpearMacePlugin plugin) {
+        this.plugin = plugin;
+        idKey = new NamespacedKey(plugin, "god_weapon_id");
+    }
     public ItemStack createMace() { return create(Material.MACE, "§6§lGOD MACE", "god_mace"); }
     public ItemStack createSpear() { return create(Material.NETHERITE_SPEAR, "§c§lGOD SPEAR", "god_spear"); }
     private ItemStack create(Material material, String name, String id) {
