@@ -6,20 +6,18 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.*;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import java.io.File;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class SpearAbilities {
     private final GodSpearMacePlugin plugin;
@@ -35,8 +33,11 @@ public final class SpearAbilities {
         final UUID owner;
         final int amplifier;
         final int durationTicks;
-        OwnedSlowness(UUID owner, int amplifier, int durationTicks) {
+        final PotionEffect previous;
+        final long startedAtMillis;
+        OwnedSlowness(UUID owner, int amplifier, int durationTicks, PotionEffect previous) {
             this.owner=owner; this.amplifier=amplifier; this.durationTicks=durationTicks;
+            this.previous=previous; this.startedAtMillis=System.currentTimeMillis();
         }
     }
     private static final class FallingSpear {
@@ -160,7 +161,7 @@ public final class SpearAbilities {
     }
 
     private void renderFlameCircle(ShowerState state) {
-        int points = Math.max(24, Math.min(144, plugin.getConfig().getInt("spear.shower-boundary-points", 72)));
+        int points = Math.max(48, Math.min(360, plugin.getConfig().getInt("spear.shower-boundary-points", 180)));
         for (int i = 0; i < points; i++) {
             double angle = (Math.PI * 2.0 * i) / points;
             double x = state.center.getX() + Math.cos(angle) * state.radius;
@@ -301,11 +302,11 @@ public final class SpearAbilities {
                 state.slowedTargets.remove(targetId);
                 continue;
             }
-            // Never replace an existing Slowness effect (especially a stronger one).
-            if (current != null) continue;
+            // Do not replace an equal or stronger existing Slowness effect.
+            if (current != null && current.getAmplifier() >= amplifier) continue;
             PotionEffect effect = new PotionEffect(PotionEffectType.SLOWNESS, duration, amplifier, true, false, true);
-            if (living.addPotionEffect(effect, false)) {
-                ownedSlowness.put(targetId, new OwnedSlowness(state.owner, amplifier, duration));
+            if (living.addPotionEffect(effect, true)) {
+                ownedSlowness.put(targetId, new OwnedSlowness(state.owner, amplifier, duration, current));
                 state.slowedTargets.add(targetId);
             }
         }
@@ -322,8 +323,16 @@ public final class SpearAbilities {
         if (entity instanceof LivingEntity living) {
             PotionEffect current = living.getPotionEffect(PotionEffectType.SLOWNESS);
             if (current != null && current.getAmplifier() == owned.amplifier
-                    && current.getDuration() <= owned.durationTicks + 1)
+                    && current.getDuration() <= owned.durationTicks + 1) {
                 living.removePotionEffect(PotionEffectType.SLOWNESS);
+                if (owned.previous != null) {
+                    long elapsedTicks = Math.max(0, (System.currentTimeMillis() - owned.startedAtMillis) / 50L);
+                    int remaining = (int)Math.max(0, owned.previous.getDuration() - elapsedTicks);
+                    if (remaining > 0) living.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS,
+                            remaining, owned.previous.getAmplifier(), owned.previous.isAmbient(),
+                            owned.previous.hasParticles(), owned.previous.hasIcon()), true);
+                }
+            }
         }
         ownedSlowness.remove(targetId);
         state.slowedTargets.remove(targetId);
