@@ -131,11 +131,17 @@ public final class SpearAbilities {
         }
         plugin.getCooldowns().set(player.getUniqueId(), "spear_dash", plugin.getConfig().getLong("spear.dash-cooldown-seconds", 3));
         Vector direction = player.getLocation().getDirection().normalize();
-        Vector first = direction.clone().multiply(2.3); first.setY(Math.max(.2, first.getY()+.2)); player.setVelocity(first);
+        Vector first = direction.clone().multiply(plugin.getConfig().getDouble("spear.dash-first-power", 2.3));
+        first.setY(Math.max(.2, first.getY()+plugin.getConfig().getDouble("spear.dash-first-y-boost", .2)));
+        player.setVelocity(first);
         player.getWorld().spawnParticle(Particle.SWEEP_ATTACK, player.getLocation(), 8, .5, .5, .5, .1);
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            if (!player.isOnline() || player.isDead()) return;
-            Vector second = direction.clone().multiply(1.8); second.setY(Math.max(.15, second.getY()+.1)); player.setVelocity(second);
+            if (!player.isOnline() || player.isDead()
+                    || (!plugin.getWeapons().isSpear(player.getInventory().getItemInMainHand())
+                    && !plugin.getWeapons().isSpear(player.getInventory().getItemInOffHand()))) return;
+            Vector second = direction.clone().multiply(plugin.getConfig().getDouble("spear.dash-second-power", 1.8));
+            second.setY(Math.max(.15, second.getY()+plugin.getConfig().getDouble("spear.dash-second-y-boost", .1)));
+            player.setVelocity(second);
             player.getWorld().spawnParticle(Particle.CLOUD, player.getLocation(), 14, .4, .4, .4, .06);
         }, 2L);
     }

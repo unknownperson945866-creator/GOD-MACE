@@ -11,6 +11,7 @@ public final class WeaponGui implements Listener {
   if(plugin.getSpearAbilities().hasEscrowedWeapon(p.getUniqueId(), identity)){p.sendMessage("§cYou already have this weapon temporarily in use.");return;}
   for(ItemStack existing:p.getInventory().getContents())if(identity!=null&&identity.equals(plugin.getWeapons().identity(existing))){p.sendMessage("§cYou already have this weapon. Duplicate prevented.");return;}
   for(ItemStack existing:p.getEnderChest().getContents())if(identity!=null&&identity.equals(plugin.getWeapons().identity(existing))){p.sendMessage("§cYou already have this weapon in your Ender Chest. Duplicate prevented.");return;}
+  if(identity!=null&&identity.equals(plugin.getWeapons().identity(p.getInventory().getItemInOffHand()))){p.sendMessage("§cYou already have this weapon in your offhand. Duplicate prevented.");return;}
   var overflow=p.getInventory().addItem(item);for(ItemStack stack:overflow.values())p.getWorld().dropItemNaturally(p.getLocation(),stack);p.sendMessage("§aLegendary weapon delivered.");
  }
 }

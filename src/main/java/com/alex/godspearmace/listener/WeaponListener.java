@@ -200,12 +200,16 @@ public final class WeaponListener implements Listener {
     private boolean alreadyHas(Player player, String identity, Inventory exceptInventory, int exceptSlot) {
         if (identity == null) return false;
         for (Inventory inventory : List.of(player.getInventory(), player.getEnderChest())) {
+            boolean sameSourceInventory = inventory == exceptInventory
+                    || (exceptInventory != null && inventory.getType() == exceptInventory.getType()
+                    && (inventory.getType() == InventoryType.PLAYER || inventory.getType() == InventoryType.ENDER_CHEST));
             for (int slot = 0; slot < inventory.getSize(); slot++) {
-                if (inventory == exceptInventory && slot == exceptSlot) continue;
+                if (sameSourceInventory && slot == exceptSlot) continue;
                 if (identity.equals(plugin.getWeapons().identity(inventory.getItem(slot)))) return true;
             }
         }
-        return false;
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        return identity.equals(plugin.getWeapons().identity(offhand));
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void inventoryClick(InventoryClickEvent event) {
@@ -233,12 +237,12 @@ public final class WeaponListener implements Listener {
         if(event.getClick()==ClickType.SWAP_OFFHAND) {
             String held=plugin.getWeapons().identity(current),off=plugin.getWeapons().identity(player.getInventory().getItemInOffHand());
             if(held!=null && held.equals(off)){event.setCancelled(true);return;}
-            if(held!=null && event.getClickedInventory()!=player.getInventory() && alreadyHas(player,held,null,-1)){event.setCancelled(true);return;}
         }
         if(event.getAction()==InventoryAction.COLLECT_TO_CURSOR && plugin.getWeapons().isGodWeapon(cursor)) { event.setCancelled(true); return; }
         if(event.getHotbarButton()>=0 && plugin.getWeapons().isGodWeapon(current)) {
             String incoming=plugin.getWeapons().identity(current);
-            if(alreadyHas(player,incoming,player.getInventory(),event.getHotbarButton())) { event.setCancelled(true); return; }
+            ItemStack hotbarTarget = player.getInventory().getItem(event.getHotbarButton());
+            if(incoming.equals(plugin.getWeapons().identity(hotbarTarget))) { event.setCancelled(true); return; }
         }
         if(event.getClickedInventory()==player.getInventory()) {
             String incoming=plugin.getWeapons().identity(cursor);
@@ -249,10 +253,6 @@ public final class WeaponListener implements Listener {
             }
         } else if(cursor!=null && plugin.getWeapons().isGodWeapon(cursor)) {
             String id=plugin.getWeapons().identity(cursor);
-            if(alreadyHas(player,id,null,-1)){event.setCancelled(true);return;}
-        }
-        if(event.isShiftClick() && plugin.getWeapons().isGodWeapon(current) && event.getClickedInventory()!=player.getInventory()) {
-            String id=plugin.getWeapons().identity(current);
             if(alreadyHas(player,id,null,-1)){event.setCancelled(true);return;}
         }
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {

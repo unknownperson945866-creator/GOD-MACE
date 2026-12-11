@@ -69,6 +69,10 @@ spear:
   lunge-max-level: 10
   dash-combo-window-ticks: 12
   dash-cooldown-seconds: 3
+  dash-first-power: 2.3
+  dash-second-power: 1.8
+  dash-first-y-boost: 0.2
+  dash-second-y-boost: 0.1
   shower-radius: 10.0
   shower-spear-count: 15
   shower-duration-seconds: 3
