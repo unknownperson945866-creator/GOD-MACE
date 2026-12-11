@@ -33,7 +33,7 @@ public final class WeaponItems {
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
             meta.setEnchantmentGlintOverride(false);
         }
-        meta.setLore(id.equals("god_spear") ? java.util.List.of("§7A legendary weapon", "§cShift + Left Click: Spear Shower", "§7Giant centre spear + 12 falling spears", "§7Right Click: No ability", "§7Shift + Right Click: Shadow", "§7Normal Left Click: Lunge / Double Lunge", "§8Identity: " + id) : java.util.List.of("§7A legendary weapon", "§8Identity: " + id)); item.setItemMeta(meta); return item;
+        meta.setLore(id.equals("god_spear") ? java.util.List.of("§7A legendary weapon", "§cShift + Left Click: Spear Shower", "§7Giant centre spear + 15/30 falling spears", "§7Right Click: No ability", "§7Shift + Right Click: Shadow", "§7Normal Left Click: Lunge / Double Lunge", "§8Identity: " + id) : java.util.List.of("§7A legendary weapon", "§8Identity: " + id)); item.setItemMeta(meta); return item;
     }
     /**
      * Adds the native Wind Burst II enchantment to an already-identified GOD MACE.
@@ -73,33 +73,39 @@ public final class WeaponItems {
         ItemStack observed = null;
 
         ItemStack[] storage = inventory.getStorageContents();
+        int beforeStorage = migrated;
         for (ItemStack stack : storage) {
             if (!isMace(stack)) continue;
             if (observed == null) observed = stack;
             if (ensureWindBurst(stack)) migrated++;
         }
-        inventory.setStorageContents(storage);
+        if (migrated > beforeStorage) inventory.setStorageContents(storage);
 
         ItemStack[] armor = inventory.getArmorContents();
+        int beforeArmor = migrated;
         for (ItemStack stack : armor) {
             if (!isMace(stack)) continue;
             if (observed == null) observed = stack;
             if (ensureWindBurst(stack)) migrated++;
         }
-        inventory.setArmorContents(armor);
+        if (migrated > beforeArmor) inventory.setArmorContents(armor);
 
         ItemStack offhand = inventory.getItemInOffHand();
         if (isMace(offhand)) {
             if (observed == null) observed = offhand;
-            if (ensureWindBurst(offhand)) migrated++;
-            inventory.setItemInOffHand(offhand);
+            if (ensureWindBurst(offhand)) {
+                migrated++;
+                inventory.setItemInOffHand(offhand);
+            }
         }
 
         ItemStack cursor = player.getItemOnCursor();
         if (isMace(cursor)) {
             if (observed == null) observed = cursor;
-            if (ensureWindBurst(cursor)) migrated++;
-            player.setItemOnCursor(cursor);
+            if (ensureWindBurst(cursor)) {
+                migrated++;
+                player.setItemOnCursor(cursor);
+            }
         }
 
         Inventory enderChest = player.getEnderChest();
