@@ -142,18 +142,25 @@ public final class MaceAbilities {
             player.getWorld().strikeLightningEffect(player.getLocation().clone().add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance));
         }
         Set<String> categories = new HashSet<>(plugin.getConfig().getStringList("mace.thunder-stick-target-categories"));
+        Set<UUID> hitThisActivation = new HashSet<>();
         for (LivingEntity target : plugin.getProtection().nearby(player, radius)) {
-            if (target == player || !allowedThunderCategory(target, categories)) continue;
+            if (target == player || !isThunderStickEligible(target, categories)
+                    || !hitThisActivation.add(target.getUniqueId())) continue;
             abilityDamage(player, target, damage);
         }
         player.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, player.getLocation(), 90, radius / 2, 1.5, radius / 2, .08);
     }
 
-    private boolean allowedThunderCategory(LivingEntity target, Set<String> categories) {
+    public boolean isThunderStickEligible(LivingEntity target) {
+        Set<String> categories = new HashSet<>(plugin.getConfig().getStringList("mace.thunder-stick-target-categories"));
+        return target != null && target.isValid() && !target.isDead() && isThunderStickEligible(target, categories);
+    }
+
+    private boolean isThunderStickEligible(LivingEntity target, Set<String> categories) {
         if (categories.isEmpty()) return true;
         if (target instanceof Player) return categories.contains("players");
         if (target instanceof Monster) return categories.contains("monsters") || categories.contains("mobs");
-        if (target instanceof Animals) return categories.contains("animals");
+        if (target instanceof Animals) return categories.contains("animals") || categories.contains("mobs");
         return categories.contains("mobs");
     }
 
