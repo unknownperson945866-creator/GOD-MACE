@@ -87,9 +87,9 @@ public final class WeaponListener implements Listener {
                 || !plugin.getConfig().getBoolean("mace.thunder-stick-enabled", true)
                 || !plugin.getMaceAbilities().isThunderStickEligible(victim)) return;
         double healthBefore = victim.getHealth();
-        double absorptionBefore = victim.getAbsorptionAmount();
-        double expectedHealthDamage = Math.min(healthBefore,
-                Math.max(0.0, event.getFinalDamage() - absorptionBefore));
+        // Paper's final damage already includes its ABSORPTION modifier.
+        // Subtracting absorption again would undercount the qualifying health loss.
+        double expectedHealthDamage = Math.min(healthBefore, event.getFinalDamage());
         if (expectedHealthDamage < 10.0) return;
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!player.isOnline() || player.isDead()) return;
