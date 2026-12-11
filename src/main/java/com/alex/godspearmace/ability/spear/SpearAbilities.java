@@ -91,6 +91,11 @@ public final class SpearAbilities {
         catch (Exception ex) { plugin.getLogger().warning("Could not save lunge progress: " + ex.getMessage()); }
     }
     public int level(Player player) { return levels.getOrDefault(player.getUniqueId(), 0); }
+    public boolean hasEscrowedWeapon(UUID owner, String identity) {
+        ShowerState state = showersByOwner.get(owner);
+        return state != null && state.originalWeapon != null
+                && identity.equals(plugin.getWeapons().identity(state.originalWeapon));
+    }
 
     public void lunge(Player player) {
         if (!plugin.spearEnabled("lunge")) return;
@@ -583,9 +588,18 @@ public final class SpearAbilities {
         if (level(killer) < max) { levels.put(killer.getUniqueId(), level(killer)+1); killer.sendMessage("§cGOD SPEAR Lunge Level: §f"+level(killer)+"/"+max); save(); }
     }
 
-    public void clearPlayer(UUID id) {
+    public void clearPlayer(UUID id) { clearPlayer(id, null); }
+
+    public void clearPlayer(UUID id, List<ItemStack> deathDrops) {
         ShowerState shower = showersByOwner.get(id);
-        if (shower != null) finishShower(shower);
+        if (shower != null) {
+            if (deathDrops != null && !shower.weaponRestored && shower.originalWeapon != null) {
+                deathDrops.add(shower.originalWeapon.clone());
+                shower.originalWeapon = null;
+                shower.weaponRestored = true;
+            }
+            finishShower(shower);
+        }
         OwnedSlowness targetEffect = ownedSlowness.get(id);
         if (targetEffect != null) {
             ShowerState source = showersByOwner.get(targetEffect.owner);

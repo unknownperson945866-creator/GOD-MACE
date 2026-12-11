@@ -96,7 +96,7 @@ public final class WeaponListener implements Listener {
     @EventHandler public void quit(PlayerQuitEvent event) {
         UUID id=event.getPlayer().getUniqueId(); plugin.getAuraManager().stop(id); plugin.getMaceAbilities().cleanupOwner(id); plugin.getSpearAbilities().clearPlayer(id); plugin.getCooldowns().clear(id); spearSwing.remove(id);
     }
-    @EventHandler public void deathPlayer(PlayerDeathEvent event) { plugin.getAuraManager().stop(event.getEntity().getUniqueId()); plugin.getSpearAbilities().clearPlayer(event.getEntity().getUniqueId()); }
+    @EventHandler public void deathPlayer(PlayerDeathEvent event) { plugin.getAuraManager().stop(event.getEntity().getUniqueId()); plugin.getSpearAbilities().clearPlayer(event.getEntity().getUniqueId(), event.getDrops()); }
     @EventHandler public void world(PlayerChangedWorldEvent event) { plugin.getSpearAbilities().clearPlayer(event.getPlayer().getUniqueId()); plugin.getAuraManager().stop(event.getPlayer().getUniqueId()); plugin.getAuraManager().start(event.getPlayer()); }
     @EventHandler public void saturation(PlayerItemHeldEvent event) {
         plugin.getServer().getScheduler().runTaskLater(plugin,()->{Player player=event.getPlayer();

@@ -8,6 +8,7 @@ public final class WeaponGui implements Listener {
  @EventHandler public void drag(InventoryDragEvent e){if(title.equals(e.getView().getTitle()))e.setCancelled(true);}
  private void give(Player p,ItemStack item){
   String identity=plugin.getWeapons().identity(item);
+  if(plugin.getSpearAbilities().hasEscrowedWeapon(p.getUniqueId(), identity)){p.sendMessage("§cYou already have this weapon temporarily in use.");return;}
   for(ItemStack existing:p.getInventory().getContents())if(identity!=null&&identity.equals(plugin.getWeapons().identity(existing))){p.sendMessage("§cYou already have this weapon. Duplicate prevented.");return;}
   if(identity!=null&&identity.equals(plugin.getWeapons().identity(p.getInventory().getItemInOffHand()))){p.sendMessage("§cYou already have this weapon. Duplicate prevented.");return;}
   var overflow=p.getInventory().addItem(item);for(ItemStack stack:overflow.values())p.getWorld().dropItemNaturally(p.getLocation(),stack);p.sendMessage("§aLegendary weapon delivered.");

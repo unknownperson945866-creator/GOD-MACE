@@ -17,6 +17,7 @@ public final class GodItemCommand implements CommandExecutor,TabCompleter {
             ItemStack item=switch(args[2].toLowerCase(Locale.ROOT)){case "mace"->plugin.getWeapons().createMace();case "spear"->plugin.getWeapons().createSpear();default->null;};
             if(item==null){sender.sendMessage("§cChoose mace or spear.");return true;}
             String identity=plugin.getWeapons().identity(item);
+            if(plugin.getSpearAbilities().hasEscrowedWeapon(target.getUniqueId(), identity)){sender.sendMessage("§cTarget already has this weapon temporarily in use.");return true;}
             for(ItemStack existing:target.getInventory().getContents())if(identity.equals(plugin.getWeapons().identity(existing))){sender.sendMessage("§cTarget already has this weapon; duplicate prevented.");return true;}
             if(identity.equals(plugin.getWeapons().identity(target.getInventory().getItemInOffHand()))){sender.sendMessage("§cTarget already has this weapon; duplicate prevented.");return true;}
             Map<Integer,ItemStack> overflow=target.getInventory().addItem(item);for(ItemStack stack:overflow.values())target.getWorld().dropItemNaturally(target.getLocation(),stack);
