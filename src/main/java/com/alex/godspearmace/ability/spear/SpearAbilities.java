@@ -467,6 +467,29 @@ public final class SpearAbilities {
     public void clearPlayer(UUID id) {
         ShowerState shower = showersByOwner.get(id);
         if (shower != null) finishShower(shower);
+        OwnedSlowness targetEffect = ownedSlowness.get(id);
+        if (targetEffect != null) {
+            ShowerState source = showersByOwner.get(targetEffect.owner);
+            if (source != null) removeOwnedSlowness(source, id);
+            else {
+                Entity target = Bukkit.getEntity(id);
+                if (target instanceof LivingEntity living) {
+                    PotionEffect current = living.getPotionEffect(PotionEffectType.SLOWNESS);
+                    if (current != null && current.getAmplifier() == targetEffect.amplifier
+                            && current.getDuration() <= targetEffect.durationTicks + 1) {
+                        living.removePotionEffect(PotionEffectType.SLOWNESS);
+                        if (targetEffect.previous != null) {
+                            long elapsed = Math.max(0, (System.currentTimeMillis() - targetEffect.startedAtMillis) / 50L);
+                            int remaining = (int)Math.max(0, targetEffect.previous.getDuration() - elapsed);
+                            if (remaining > 0) living.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS,
+                                    remaining, targetEffect.previous.getAmplifier(), targetEffect.previous.isAmbient(),
+                                    targetEffect.previous.hasParticles(), targetEffect.previous.hasIcon()), true);
+                        }
+                    }
+                }
+                ownedSlowness.remove(id);
+            }
+        }
         releaseShadow(id);
     }
 
