@@ -69,7 +69,7 @@ spear:
   dash-combo-window-ticks: 12
   dash-cooldown-seconds: 3
   shower-radius: 10.0
-  shower-spear-count: 12
+  shower-spear-count: 15
   shower-duration-seconds: 3
   shower-falling-speed: 0.9
   shower-spawn-height: 14.0
