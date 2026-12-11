@@ -100,7 +100,15 @@ jobs:
           assert "spearShower(Player player)" in spear_ability and "shower-spear-count" in spear_ability
           assert "spawnMainSpear(state)" in spear_ability and "beginMainSpearReturn(state)" in spear_ability
           assert "restoreOriginalWeapon(state, owner)" in spear_ability
+          mace_ability = Path("src/main/java/com/alex/godspearmace/ability/mace/MaceAbilities.java").read_text()
+          assert "public boolean applyAbilityDamage(Player owner, LivingEntity target, double amount)" in mace_ability
+          assert "victim.setHealth(Math.max(0.0, before - 10.0))" in mace_ability
+          assert "target.damage(amount, owner)" in mace_ability
+          assert "applyAbilityDamage(owner, target, damage)" in spear_ability
+          assert "internalDamage.add(ownerId)" in mace_ability
           listener = Path("src/main/java/com/alex/godspearmace/listener/WeaponListener.java").read_text()
+          assert "expectedHealthDamage < 10.0" in listener and "actualHealthDamage >= 10.0" in listener
+          assert "thunder-stick-minimum-damage" not in listener
           assert "if (player.isSneaking())" in listener and "spearShower(player)" in listener
           assert "else plugin.getSpearAbilities().spearShower(player)" not in listener
           weapon_lore = Path("src/main/java/com/alex/godspearmace/item/WeaponItems.java").read_text()
