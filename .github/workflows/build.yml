@@ -115,10 +115,24 @@ jobs:
           assert "spearShower(Player player)" in spear_ability and "shower-spear-count" in spear_ability
           assert "assignedTargets" in spear_ability and "new FallingSpear(display.getUniqueId(), spawn, assignedTarget," in spear_ability
           assert "lastTargetBox" in spear_ability and "segmentHitDistance" in spear_ability
-          assert "rayTraceBlocks" in spear_ability and "targetDistance <= blockDistance" in spear_ability
+          assert "rayTraceBlocks" in spear_ability and "SpearCollision.targetBeforeBlock(targetDistance, blockDistance)" in spear_ability
           assert "BoundingBox broadPhase = new BoundingBox(" in spear_ability
           assert "target.getBoundingBox().clone()" in spear_ability
           assert "SpearCollision.segmentAabbEntryDistance" in spear_ability
+          collision_source = Path("src/main/java/com/alex/godspearmace/ability/spear/SpearCollision.java").read_text()
+          assert "Double.isFinite(targetDistance)" in collision_source
+          assert "Double.POSITIVE_INFINITY" in collision_source
+          test_source = Path("src/test/java/com/alex/godspearmace/ability/spear/SpearCollisionTest.java").read_text()
+          assert test_source.count("@Test") >= 9
+          assert "doesNotTreatTwoInfiniteDistancesAsAHit" in test_source
+          assert "migrateLoadedChunk(ChunkLoadEvent event)" in listener
+          assert "InventoryType.ENDER_CHEST" in listener
+          assert "restoreShadowEffects(owner)" in spear_ability
+          assert "guardTasks" in mace_ability and "guardExpiryTasks" in mace_ability
+          assert "victim.isBlocking()" in mace_ability and "shieldBlocks(owner, target)" in mace_ability
+          assert "totemConsumed" in mace_ability
+          assert "dash-first-power" in spear_ability and "dash-second-power" in spear_ability
+          assert listener.count("void heldSlot(PlayerItemHeldEvent event)") == 1
           assert "ItemFlag.HIDE_ENCHANTS" in weapon_source
           assert "setEnchantmentGlintOverride(false)" in weapon_source
           assert "meta.getEnchantLevel(Enchantment.WIND_BURST) != 2" in weapon_source
