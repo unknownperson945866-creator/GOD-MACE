@@ -101,6 +101,8 @@ jobs:
           assert "ensureWindBurst(ItemStack item)" in weapon_source and "migratePlayerInventory(Player player)" in weapon_source
           assert "private final GodSpearMacePlugin plugin;" in weapon_source
           assert "getEnchantLevel(Enchantment.WIND_BURST)" in weapon_source
+          assert "migrateLoadedChunk(Chunk chunk)" in weapon_source
+          assert "weapons.migrateLoadedChunk(chunk)" in Path("src/main/java/com/alex/godspearmace/GodSpearMacePlugin.java").read_text()
           assert "item.getType() == Material.MACE" in weapon_source
           assert "item.getType() == Material.NETHERITE_SPEAR" in weapon_source
           assert "DamageSource.builder(DamageType.MAGIC)" in mace_ability

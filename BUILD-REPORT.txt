@@ -51,7 +51,7 @@ PART 7 — TRANSFER, PICKUP AND HOLDER CLEANUP
 - Player drop events are not cancelled and do not return weapons to the original holder. Player pickup remains enabled unless that player already has the same weapon in their inventory/Ender Chest.
 - Inventory movement checks cover cursor moves, shift-click, drag, hotbar/offhand swaps and creative clone actions. Duplicate checks include the player's Ender Chest.
 - Hopper pickup and hopper-to-inventory movement are allowed when the destination does not already contain the same weapon; a duplicate destination is rejected. Normal ItemStack movement preserves PDC and metadata.
-- Opened containers and inventories in loaded chunks are scanned for legacy GOD MACE migration. Dropped items are migrated on spawn/chunk load/pickup. Ender Chest and player inventories are migrated on join and inventory access.
+- Opened containers and inventories in loaded chunks are scanned for legacy GOD MACE migration. Already-loaded chunks are also scanned during plugin startup; newly loaded chunks are scanned on ChunkLoadEvent. Dropped items are migrated on spawn/chunk load/pickup. Ender Chest and player inventories are migrated on join and inventory access.
 - Death drops are not cancelled. Spear Shower escrow restores the real spear on normal completion, death-drop cleanup, quit or plugin shutdown; an offline recovery path drops the escrowed item at the shower location rather than losing it.
 - When a holder no longer has a weapon in either hand, the corresponding aura, Shadow effects, Angel Aura, Divine Protection-owned effects and Beyond guard tasks are released. An active Spear Shower is allowed to finish while its real spear is temporarily escrowed.
 - The existing admin GUI and /goditem give command remain authorized delivery mechanisms. The duplicate guard is per-player and per destination inventory; it is not a global one-copy-per-server registry across every offline player file and every unloaded container.
@@ -80,6 +80,7 @@ PART 7 — TRANSFER, PICKUP AND HOLDER CLEANUP
 11. src/main/java/com/alex/godspearmace/particle/AuraManager.java — Flame aura only when both GOD weapons are held.
 12. src/main/resources/config.yml — Angel Aura diagnostics and configurable Double Lunge power.
 13. src/test/java/com/alex/godspearmace/ability/spear/SpearCollisionTest.java — new nine-test geometry regression suite.
+14. BUILD-REPORT.txt — this source audit, root-cause analysis and verification record.
 
 4. BUILD AND AUTOMATED VERIFICATION
 
@@ -136,6 +137,7 @@ Build bundle:
 - Drop/pickup, chest/Ender Chest, hopper, death drops, full inventory and server restart: NOT TESTED.
 - Angel Aura low-health and five-kill triggers, cooldown, potion preservation and release cleanup: NOT TESTED.
 - No live gameplay case is marked PASS. The nine automated tests are collision-geometry tests only, not Paper server integration or gameplay tests.
+- Live Paper 1.21.11 gameplay: NOT TESTED.
 
 7. BRANCH SAFETY
 
