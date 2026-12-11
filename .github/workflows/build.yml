@@ -99,6 +99,10 @@ jobs:
           assert "victim.setHealth(Math.max(0.0, before - 10.0))" not in mace_ability
           weapon_source = Path("src/main/java/com/alex/godspearmace/item/WeaponItems.java").read_text()
           assert "ensureWindBurst(ItemStack item)" in weapon_source and "migratePlayerInventory(Player player)" in weapon_source
+          assert "private final GodSpearMacePlugin plugin;" in weapon_source
+          assert "getEnchantLevel(Enchantment.WIND_BURST)" in weapon_source
+          assert "DamageSource.builder(DamageType.MAGIC)" in mace_ability
+          assert "victim.damage(10.0, source)" in mace_ability
           assert "getEnchantLevel(Enchantment.WIND_BURST)" in weapon_source
           listener = Path("src/main/java/com/alex/godspearmace/listener/WeaponListener.java").read_text()
           assert "instanceof LivingEntity victim" in listener and "actualHealthDamage >= 10.0" in listener
@@ -112,6 +116,9 @@ jobs:
           assert "assignedTargets" in spear_ability and "new FallingSpear(display.getUniqueId(), spawn, assignedTarget," in spear_ability
           assert "lastTargetBox" in spear_ability and "segmentHitDistance" in spear_ability
           assert "rayTraceBlocks" in spear_ability and "targetDistance <= blockDistance" in spear_ability
+          assert "BoundingBox broadPhase = new BoundingBox(" in spear_ability
+          assert "target.getBoundingBox().clone()" in spear_ability
+          assert "victim.setHealth" not in mace_ability
           assert "maxTrackStep" not in spear_ability
           assert "spawnMainSpear(state)" in spear_ability and "beginMainSpearReturn(state)" in spear_ability
           assert "restoreOriginalWeapon(state, owner)" in spear_ability

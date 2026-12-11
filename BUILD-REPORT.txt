@@ -108,3 +108,25 @@ GitHub Actions artifact:
 
 FINAL LIMITATION
 The plugin compiles and the resource-pack files and embedded archive pass automated checks. This is not a claim of complete gameplay completion: Angel Aura, Thunder Stick, Shadow, the preserved abilities, external resource-pack delivery and visible in-game textures still require live Paper 1.21.11 testing.
+
+
+BUILD 80 CRITICAL GAMEPLAY FIX FOLLOW-UP
+========================================
+Branch: full-rebuild
+Target: Paper 1.21.11 / Java 21
+
+Source audit:
+- Build #80 artifact inspected, including its embedded complete source archive.
+- Wind Burst: added inventory migration for previously issued GOD MACE items on join, plugin enable for already-online players, inventory clicks, held-slot changes and item pickup. Migration only adds/normalizes native minecraft:wind_burst level II and preserves the existing item PDC identity, model, lore and other metadata. Runtime log reports the actual MACE material, enchantment key and level.
+- Thunder Stick: replaced direct Player#setHealth damage with Damageable#damage(10, DamageSource MAGIC). This uses the normal damage event/death pipeline; MAGIC bypasses armor while absorption, Resistance/protection reductions, event cancellation and Totem of Undying handling remain part of normal damage resolution. Internal-damage recursion guard remains.
+- Thunder Stick trigger: threshold calculation accounts for absorption and allows a qualifying lethal hit to count; area targets continue through TargetProtection and configured categories.
+- Spear Shower: assigned spear now follows the assigned target bounding box; the complete movement segment is tested against the swept previous/current AABB. Block collision is ray-traced separately and only wins if it occurs before target intersection. Each target remains protected by the per-activation UUID damage set. Unassigned bonus spears use a segment broad-phase query.
+- Preserved central spear return, flame boundary, Slowness II, damage helper, target protection, and 15/30 spear allocation.
+
+Verification:
+- Source and CI assertions: updated to check migration, event-based player damage, swept AABB collision and block ordering.
+- Build #81 and #82: FAILED in pre-build/static validation (stale CI assertion).
+- Build #83: static validation passed; Maven compile failed because the initial patch duplicated the existing inventoryClick handler and WeaponItems did not retain its plugin reference. Both compile errors were corrected in subsequent commits.
+- Current Maven build status: PENDING a fresh run after those corrections.
+- Live Paper 1.21.11 gameplay: NOT TESTED in this environment. No Wind Burst smash, player/mob/Totem Thunder Stick, or stationary/moving/wall Spear Shower gameplay case is marked PASS.
+- The current source has not been gameplay-verified. A successful Maven build alone will not constitute gameplay PASS.
