@@ -57,6 +57,13 @@ public final class SpearAbilities {
         final List<FallingSpear> falling = new ArrayList<>();
         final Set<UUID> damagedTargets = new HashSet<>();
         final Set<UUID> slowedTargets = new HashSet<>();
+        UUID mainDisplayId;
+        Location mainLanding;
+        boolean mainLanded;
+        boolean returning;
+        int returnTick;
+        ItemStack originalWeapon;
+        boolean weaponRestored;
         BukkitTask task;
         int tick;
         int nextSpear;
@@ -113,7 +120,7 @@ public final class SpearAbilities {
         }, 2L);
     }
 
-    /** Right-click GOD SPEAR ability: a temporary, non-block-changing spear shower. */
+    /** Shift + left-click GOD SPEAR ability: central spear, surrounding shower and flame ring. */
     public void spearShower(Player player) {
         if (!plugin.spearEnabled("spear-shower")) return;
         UUID ownerId = player.getUniqueId();
@@ -128,7 +135,12 @@ public final class SpearAbilities {
         int duration = Math.max(1, Math.min(30, plugin.getConfig().getInt("spear.shower-duration-seconds", 3))) * 20;
         Location center = player.getLocation().clone();
         ShowerState state = new ShowerState(player, center, radius, duration, count);
+        ItemStack held = player.getInventory().getItemInMainHand();
+        if (!plugin.getWeapons().isSpear(held)) return;
+        state.originalWeapon = held.clone();
+        player.getInventory().setItemInMainHand(null);
         showersByOwner.put(ownerId, state);
+        spawnMainSpear(state);
         plugin.getCooldowns().set(ownerId, cooldownKey, Math.max(0, plugin.getConfig().getLong("spear.shower-cooldown-seconds", 30)));
         playConfiguredSound(center, "spear.shower-start-sound", "ENTITY_BLAZE_SHOOT", .8f, 1.15f);
         state.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tickShower(state), 1L, 1L);
@@ -149,7 +161,9 @@ public final class SpearAbilities {
         } else if (!state.areaEnded) {
             state.areaEnded = true;
             for (UUID targetId : new HashSet<>(state.slowedTargets)) removeOwnedSlowness(state, targetId);
+            beginMainSpearReturn(state);
         }
+        advanceMainSpear(state, owner);
         int launchInterval = Math.max(1, state.durationTicks / state.spearCount);
         while (state.nextSpear < state.spearCount && state.tick <= state.durationTicks
                 && state.tick >= state.nextSpear * launchInterval + 1) {
@@ -157,7 +171,98 @@ public final class SpearAbilities {
             state.nextSpear++;
         }
         advanceFallingSpears(state, owner);
-        if (state.tick >= state.durationTicks && state.falling.isEmpty()) finishShower(state);
+        if (state.tick >= state.durationTicks && state.falling.isEmpty()
+                && (state.mainDisplayId == null || state.returning && state.returnTick >= returnDurationTicks()))
+            finishShower(state);
+    }
+
+    private int returnDurationTicks() {
+        return Math.max(4, Math.min(40, plugin.getConfig().getInt("spear.shower-return-duration-ticks", 12)));
+    }
+
+    /** Spawn the oversized centrepiece at the exact X/Z centre of the selected area. */
+    private void spawnMainSpear(ShowerState state) {
+        Location ground = safeGround(state.world, state.center.getX(), state.center.getZ(), state.center.getBlockY());
+        if (ground == null) ground = state.center.clone();
+        state.mainLanding = ground.clone();
+        double height = Math.max(4.0, Math.min(48.0, plugin.getConfig().getDouble("spear.shower-spawn-height", 14.0)));
+        Location spawn = ground.clone().add(0, height, 0);
+        ItemDisplay display = state.world.spawn(spawn, ItemDisplay.class, entity -> {
+            entity.setItemStack(plugin.getWeapons().createSpear());
+            entity.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+            entity.setBillboard(Display.Billboard.FIXED);
+            entity.setGravity(false);
+            entity.setInvulnerable(true);
+            entity.setSilent(true);
+            entity.setPersistent(false);
+            entity.setInterpolationDelay(0);
+            entity.setInterpolationDuration(2);
+            entity.setTeleportDuration(2);
+        });
+        state.mainDisplayId = display.getUniqueId();
+        setMainSpearPose(display, true);
+    }
+
+    private void setMainSpearPose(ItemDisplay display, boolean tipDown) {
+        Quaternionf orientation = tipDown
+                ? new Quaternionf().rotationTo(0, 1, 0, 0, -1, 0)
+                : new Quaternionf();
+        display.setTransformation(new Transformation(new Vector3f(0, 0, 0), orientation,
+                new Vector3f((float)plugin.getConfig().getDouble("spear.shower-main-spear-scale", 3.0),
+                        (float)plugin.getConfig().getDouble("spear.shower-main-spear-scale", 3.0),
+                        (float)plugin.getConfig().getDouble("spear.shower-main-spear-scale", 3.0)),
+                new Quaternionf()));
+    }
+
+    private void beginMainSpearReturn(ShowerState state) {
+        if (state.returning || state.mainDisplayId == null) return;
+        state.returning = true;
+        state.returnTick = 0;
+    }
+
+    private void advanceMainSpear(ShowerState state, Player owner) {
+        if (state.mainDisplayId == null) return;
+        Entity entity = Bukkit.getEntity(state.mainDisplayId);
+        if (!(entity instanceof ItemDisplay display) || !display.isValid()) {
+            state.mainDisplayId = null;
+            return;
+        }
+        if (!state.returning) {
+            if (state.mainLanded) return;
+            double speed = Math.max(.1, Math.min(4.0, plugin.getConfig().getDouble("spear.shower-falling-speed", .9)));
+            Location next = display.getLocation().clone().subtract(0, speed, 0);
+            if (next.getY() <= state.mainLanding.getY()) {
+                display.teleport(state.mainLanding);
+                state.mainLanded = true;
+                impactShowerSpear(state, state.mainLanding.clone());
+            } else {
+                display.teleport(next);
+            }
+            return;
+        }
+        int total = returnDurationTicks();
+        state.returnTick++;
+        Location from = state.mainLanding.clone();
+        Location to = owner.getLocation().clone().add(0, Math.max(1.0, owner.getEyeHeight() * .65), 0);
+        double progress = Math.min(1.0, (double)state.returnTick / total);
+        Location current = from.clone().add(to.clone().subtract(from).multiply(progress));
+        display.teleport(current);
+        setMainSpearPose(display, false);
+        if (state.returnTick >= total) {
+            display.remove();
+            state.mainDisplayId = null;
+            restoreOriginalWeapon(state, owner);
+        }
+    }
+
+    /** The weapon is escrowed only during the animation and returned once, without recreating its metadata. */
+    private void restoreOriginalWeapon(ShowerState state, Player owner) {
+        if (state.weaponRestored || state.originalWeapon == null) return;
+        state.weaponRestored = true;
+        ItemStack original = state.originalWeapon.clone();
+        state.originalWeapon = null;
+        Map<Integer, ItemStack> overflow = owner.getInventory().addItem(original);
+        for (ItemStack leftover : overflow.values()) owner.getWorld().dropItemNaturally(owner.getLocation(), leftover);
     }
 
     private void renderFlameCircle(ShowerState state) {
@@ -352,6 +457,13 @@ public final class SpearAbilities {
             if (entity != null) entity.remove();
         }
         state.falling.clear();
+        if (state.mainDisplayId != null) {
+            Entity main = Bukkit.getEntity(state.mainDisplayId);
+            if (main != null) main.remove();
+            state.mainDisplayId = null;
+        }
+        Player owner = Bukkit.getPlayer(state.owner);
+        if (owner != null && owner.isOnline()) restoreOriginalWeapon(state, owner);
         for (UUID targetId : new HashSet<>(state.slowedTargets)) removeOwnedSlowness(state, targetId);
         showersByOwner.remove(state.owner, state);
     }

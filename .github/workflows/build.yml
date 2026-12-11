@@ -98,11 +98,20 @@ jobs:
           assert "rotationTo(0, 1, 0" in spear_ability and "Particle.FLAME" in spear_ability
           assert "PotionEffectType.SLOWNESS" in spear_ability and "plugin.getProtection().canTarget" in spear_ability
           assert "spearShower(Player player)" in spear_ability and "shower-spear-count" in spear_ability
+          assert "spawnMainSpear(state)" in spear_ability and "beginMainSpearReturn(state)" in spear_ability
+          assert "restoreOriginalWeapon(state, owner)" in spear_ability
+          listener = Path("src/main/java/com/alex/godspearmace/listener/WeaponListener.java").read_text()
+          assert "if (player.isSneaking())" in listener and "spearShower(player)" in listener
+          assert "else plugin.getSpearAbilities().spearShower(player)" not in listener
+          weapon_lore = Path("src/main/java/com/alex/godspearmace/item/WeaponItems.java").read_text()
+          assert "Shift + Left Click: Spear Shower" in weapon_lore
+          assert "Right Click: Spear Shower" not in weapon_lore
           assert "throwSpear" not in spear_ability and "ThrowState" not in spear_ability
           spear_config = Path("src/main/resources/config.yml").read_text()
           ability_config = Path("src/main/resources/spear.yml").read_text()
           assert "shower-radius: 10.0" in spear_config and "shower-spear-count: 12" in spear_config
           assert "shower-duration-seconds: 3" in spear_config and "shower-cooldown-seconds: 30" in spear_config
+          assert "shower-main-spear-scale: 3.0" in spear_config and "shower-return-duration-ticks: 12" in spear_config
           assert "spear-shower: true" in ability_config and "spear-throw" not in ability_config
           print("1.21.11 item definitions, 3D spear model, SPEAR SHOWER, protection and config checks: OK")
           PY

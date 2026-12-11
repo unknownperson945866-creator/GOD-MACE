@@ -18,7 +18,7 @@ Paper 1.21.11 plugin targeting Java 21.
 ## GOD SPEAR abilities
 - Lunge.
 - Thunder Dash.
-- Spear Shower — Right Click creates a 10-block ground-centered flame-particle boundary and rains down 12 visual ItemDisplays using the custom GOD SPEAR 3D model. Eligible enemies are slowed while inside the active area; each target can take damage only once per shower. Displays are temporary visual entities only; no blocks are changed and no collectible items or Tridents are spawned.
+- Spear Shower — Shift + Left Click creates a 10-block ground-centered flame-particle boundary, drops one oversized GOD SPEAR at the exact centre, and rains down 12 smaller visual ItemDisplays using the custom 3D model. The centre spear remains planted during the active area, then rises and returns to the owner; the original weapon is restored once. Eligible enemies are slowed while inside the area and can take damage only once per activation. No blocks are changed and no collectible items or Tridents are spawned.
 - Shadow — Shift + Right Click. Temporary Sculk is placed only in verified ground-level air cells, away from entity bounding boxes, with radial escape corridors left open. Only plugin-owned cells are restored, and overlapping casts share restoration leases.
 
 ## Protection and commands

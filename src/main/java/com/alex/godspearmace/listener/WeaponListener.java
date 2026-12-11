@@ -36,10 +36,9 @@ public final class WeaponListener implements Listener {
                     if (plugin.getCooldowns().ready(player.getUniqueId(), "mace_beyond")) plugin.getMaceAbilities().beyond(player);
                     else player.sendMessage("§cBeyond cooldown: "+plugin.getCooldowns().remaining(player.getUniqueId(), "mace_beyond")+"s");
                 } else plugin.getMaceAbilities().windCharge(player);
-            } else {
+            } else if (player.isSneaking()) {
                 event.setCancelled(true);
-                if (player.isSneaking()) plugin.getSpearAbilities().shadow(player);
-                else plugin.getSpearAbilities().spearShower(player);
+                plugin.getSpearAbilities().shadow(player);
             }
         }
     }
@@ -50,6 +49,12 @@ public final class WeaponListener implements Listener {
         Player player=event.getPlayer(); ItemStack hand=player.getInventory().getItemInMainHand();
         if (plugin.getWeapons().isMace(hand)) return;
         if (!plugin.getWeapons().isSpear(hand)) return;
+        if (player.isSneaking()) {
+            spearSwing.remove(player.getUniqueId());
+            event.setCancelled(true);
+            plugin.getSpearAbilities().spearShower(player);
+            return;
+        }
         long now=System.currentTimeMillis(); long window=plugin.getConfig().getLong("spear.dash-combo-window-ticks",12)*50L;
         long previous=spearSwing.getOrDefault(player.getUniqueId(),0L);
         if (previous > 0 && now-previous <= window) {

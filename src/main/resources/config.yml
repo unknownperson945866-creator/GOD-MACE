@@ -74,6 +74,8 @@ spear:
   shower-duration-seconds: 3
   shower-falling-speed: 0.9
   shower-spawn-height: 14.0
+  shower-main-spear-scale: 3.0
+  shower-return-duration-ticks: 12
   shower-damage: 8.0
   shower-cooldown-seconds: 30
   shower-slowness-level: 2
