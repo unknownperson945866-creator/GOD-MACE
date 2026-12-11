@@ -59,6 +59,7 @@ public final class SpearAbilities {
         BukkitTask task;
         int tick;
         int nextSpear;
+        boolean areaEnded;
         ShowerState(Player owner, Location center, double radius, int durationTicks, int spearCount) {
             this.owner=owner.getUniqueId(); this.world=center.getWorld(); this.center=center.clone();
             this.radius=radius; this.durationTicks=durationTicks; this.spearCount=spearCount;
@@ -140,11 +141,17 @@ public final class SpearAbilities {
             return;
         }
         state.tick++;
-        if (plugin.getConfig().getBoolean("spear.shower-boundary-enabled", true) && state.tick % 2 == 0)
-            renderFlameCircle(state);
-        updateShowerSlowness(state);
+        if (state.tick <= state.durationTicks) {
+            if (plugin.getConfig().getBoolean("spear.shower-boundary-enabled", true) && state.tick % 2 == 0)
+                renderFlameCircle(state);
+            updateShowerSlowness(state);
+        } else if (!state.areaEnded) {
+            state.areaEnded = true;
+            for (UUID targetId : new HashSet<>(state.slowedTargets)) removeOwnedSlowness(state, targetId);
+        }
         int launchInterval = Math.max(1, state.durationTicks / state.spearCount);
-        while (state.nextSpear < state.spearCount && state.tick >= state.nextSpear * launchInterval + 1) {
+        while (state.nextSpear < state.spearCount && state.tick <= state.durationTicks
+                && state.tick >= state.nextSpear * launchInterval + 1) {
             spawnFallingSpear(state);
             state.nextSpear++;
         }
@@ -448,21 +455,27 @@ public final class SpearAbilities {
         if (level(killer) < max) { levels.put(killer.getUniqueId(), level(killer)+1); killer.sendMessage("§cGOD SPEAR Lunge Level: §f"+level(killer)+"/"+max); save(); }
     }
 
-    public boolean isThrowing(UUID owner) { return throwsByOwner.containsKey(owner); }
-
     public void clearPlayer(UUID id) {
-        ThrowState state = throwsByOwner.get(id);
-        if (state != null) recover(state, Bukkit.getPlayer(id));
+        ShowerState shower = showersByOwner.get(id);
+        if (shower != null) finishShower(shower);
         releaseShadow(id);
     }
+
     public void cleanup() {
-        for (ThrowState state : new ArrayList<>(throwsByOwner.values())) recover(state, Bukkit.getPlayer(state.owner));
+        for (ShowerState shower : new ArrayList<>(showersByOwner.values())) finishShower(shower);
         for (UUID owner : new HashSet<>(shadowByOwner.keySet())) releaseShadow(owner);
-        for (String key : new HashSet<>(shadowChunkLeases.keySet())) { String[] parts=key.split(":"); if(parts.length==3) { World world=Bukkit.getWorld(UUID.fromString(parts[0])); if(world!=null) world.removePluginChunkTicket(Integer.parseInt(parts[1]),Integer.parseInt(parts[2]),plugin); } }
+        for (String key : new HashSet<>(shadowChunkLeases.keySet())) {
+            String[] parts=key.split(":");
+            if(parts.length==3) {
+                World world=Bukkit.getWorld(UUID.fromString(parts[0]));
+                if(world!=null) world.removePluginChunkTicket(Integer.parseInt(parts[1]),Integer.parseInt(parts[2]),plugin);
+            }
+        }
         shadowChunkLeases.clear();
         shadowCells.clear();
         shadowByOwner.clear();
         shadowTasks.values().forEach(BukkitTask::cancel);
         shadowTasks.clear();
     }
+
 }
