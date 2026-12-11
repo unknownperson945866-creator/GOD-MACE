@@ -127,6 +127,7 @@ public final class SpearAbilities {
 
         ThrowState state = new ThrowState(player.getUniqueId(), display.getUniqueId(), original, start);
         throwsByOwner.put(player.getUniqueId(), state);
+        updateThrowChunkTicket(state, start);
         double maxDistance = Math.max(0, plugin.getConfig().getDouble("spear.throw-max-distance", 28.0));
         double speed = Math.max(.1, plugin.getConfig().getDouble("spear.throw-speed", 1.2));
         double hitRadius = Math.max(.1, plugin.getConfig().getDouble("spear.throw-hit-radius", 1.1));
@@ -162,6 +163,7 @@ public final class SpearAbilities {
                             .add(0, Math.sin(progress * Math.PI) * .14, 0);
                     state.lastLocation = release.clone();
                     spear.teleport(release);
+                    updateThrowChunkTicket(state, release);
                     setSpearPose(spear, direction, roll, .55f + (float) eased * .45f);
                     spear.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, release, 2,
                             .035, .035, .035, .005);
@@ -182,6 +184,7 @@ public final class SpearAbilities {
                         return;
                     }
                     spear.teleport(next);
+                    updateThrowChunkTicket(state, next);
                     travelled += step;
                     state.lastLocation = next.clone();
                     roll += .34;
@@ -210,6 +213,7 @@ public final class SpearAbilities {
                     double returnStep = Math.min(speed * 1.45, toOwner.length());
                     Location next = spear.getLocation().clone().add(returnDirection.multiply(returnStep));
                     spear.teleport(next);
+                    updateThrowChunkTicket(state, next);
                     state.lastLocation = next.clone();
                     // Keep the point aimed along the curved return path while the roll eases down.
                     roll += .24;
@@ -253,6 +257,7 @@ public final class SpearAbilities {
         Entity entity = Bukkit.getEntity(state.displayEntity);
         if (entity != null) entity.remove();
         throwsByOwner.remove(state.owner, state);
+        releaseThrowChunkTicket(state);
         if (state.task != null) state.task.cancel();
         if (owner != null && owner.isOnline()) {
             Map<Integer, ItemStack> overflow = owner.getInventory().addItem(state.stack.clone());
@@ -260,6 +265,27 @@ public final class SpearAbilities {
         } else if (state.lastLocation.getWorld() != null) {
             state.lastLocation.getWorld().dropItemNaturally(state.lastLocation, state.stack.clone());
         }
+    }
+
+    /** Keep the non-pickup display loaded while it owns the one removed inventory item. */
+    private void updateThrowChunkTicket(ThrowState state, Location location) {
+        World world = location.getWorld();
+        if (world == null) return;
+        int x = location.getBlockX() >> 4, z = location.getBlockZ() >> 4;
+        if (state.ticketHeld && state.ticketWorld == world && state.ticketX == x && state.ticketZ == z) return;
+        world.addPluginChunkTicket(x, z, plugin);
+        releaseThrowChunkTicket(state);
+        state.ticketWorld = world;
+        state.ticketX = x;
+        state.ticketZ = z;
+        state.ticketHeld = true;
+    }
+
+    private void releaseThrowChunkTicket(ThrowState state) {
+        if (!state.ticketHeld || state.ticketWorld == null) return;
+        state.ticketWorld.removePluginChunkTicket(state.ticketX, state.ticketZ, plugin);
+        state.ticketHeld = false;
+        state.ticketWorld = null;
     }
 
     /** Recover a display left in a saved chunk by an unexpected server/plugin stop. */
