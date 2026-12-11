@@ -439,7 +439,13 @@ public final class SpearAbilities {
                 targetDistance = segmentHitDistance(sweptTargetBox, startVector, endVector);
                 if (targetDistance <= blockDistance + 0.015) hitTarget = assignedTarget;
             } else {
-                BoundingBox broadPhase = BoundingBox.of(startVector, endVector).expand(.75);
+                BoundingBox broadPhase = new BoundingBox(
+                        Math.min(startVector.getX(), endVector.getX()) - .75,
+                        Math.min(startVector.getY(), endVector.getY()) - .75,
+                        Math.min(startVector.getZ(), endVector.getZ()) - .75,
+                        Math.max(startVector.getX(), endVector.getX()) + .75,
+                        Math.max(startVector.getY(), endVector.getY()) + .75,
+                        Math.max(startVector.getZ(), endVector.getZ()) + .75);
                 for (Entity candidate : state.world.getNearbyEntities(broadPhase)) {
                     if (!(candidate instanceof LivingEntity target) || target == owner
                             || !target.isValid() || target.isDead()
