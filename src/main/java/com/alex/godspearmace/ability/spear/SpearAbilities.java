@@ -24,18 +24,44 @@ import java.util.*;
 public final class SpearAbilities {
     private final GodSpearMacePlugin plugin;
     private final Map<UUID, Integer> levels = new HashMap<>();
-    private final Map<UUID, ThrowState> throwsByOwner = new HashMap<>();
     private final Map<Location, ShadowCell> shadowCells = new HashMap<>();
     private final Map<String, Integer> shadowChunkLeases = new HashMap<>();
     private final Map<UUID, Set<Location>> shadowByOwner = new HashMap<>();
     private final Map<UUID, BukkitTask> shadowTasks = new HashMap<>();
+    private final Map<UUID, ShowerState> showersByOwner = new HashMap<>();
+    private final Map<UUID, OwnedSlowness> ownedSlowness = new HashMap<>();
 
-    private static final String THROW_OWNER_KEY = "spear_throw_owner";
-    private static final class ThrowState {
-        final UUID owner; final UUID displayEntity; final ItemStack stack; Location lastLocation; BukkitRunnable task;
-        boolean ticketHeld; World ticketWorld; int ticketX; int ticketZ;
-        ThrowState(UUID owner, UUID displayEntity, ItemStack stack, Location lastLocation) {
-            this.owner=owner; this.displayEntity=displayEntity; this.stack=stack.clone(); this.lastLocation=lastLocation.clone();
+    private static final class OwnedSlowness {
+        final UUID owner;
+        final int amplifier;
+        final int durationTicks;
+        OwnedSlowness(UUID owner, int amplifier, int durationTicks) {
+            this.owner=owner; this.amplifier=amplifier; this.durationTicks=durationTicks;
+        }
+    }
+    private static final class FallingSpear {
+        final UUID displayId;
+        Location location;
+        FallingSpear(UUID displayId, Location location) {
+            this.displayId=displayId; this.location=location.clone();
+        }
+    }
+    private static final class ShowerState {
+        final UUID owner;
+        final World world;
+        final Location center;
+        final double radius;
+        final int durationTicks;
+        final int spearCount;
+        final List<FallingSpear> falling = new ArrayList<>();
+        final Set<UUID> damagedTargets = new HashSet<>();
+        final Set<UUID> slowedTargets = new HashSet<>();
+        BukkitTask task;
+        int tick;
+        int nextSpear;
+        ShowerState(Player owner, Location center, double radius, int durationTicks, int spearCount) {
+            this.owner=owner.getUniqueId(); this.world=center.getWorld(); this.center=center.clone();
+            this.radius=radius; this.durationTicks=durationTicks; this.spearCount=spearCount;
         }
     }
     private static final class ShadowCell {
@@ -85,231 +111,235 @@ public final class SpearAbilities {
         }, 2L);
     }
 
-    /**
-     * Throws the unique GOD SPEAR as a persistent ItemDisplay. The display carries the
-     * original custom ItemStack/model but is not a pickup entity; recovery owns the only
-     * inventory copy and removes the display before returning it.
-     */
-    public void throwSpear(Player player, ItemStack usingItem) {
-        if (!plugin.spearEnabled("spear-throw") || throwsByOwner.containsKey(player.getUniqueId())) return;
-        if (usingItem == null || !plugin.getWeapons().isSpear(usingItem)) return;
+    /** Right-click GOD SPEAR ability: a temporary, non-block-changing spear shower. */
+    public void spearShower(Player player) {
+        if (!plugin.spearEnabled("spear-shower")) return;
+        UUID ownerId = player.getUniqueId();
+        if (showersByOwner.containsKey(ownerId)) return;
+        String cooldownKey = "spear_shower";
+        if (!plugin.getCooldowns().ready(ownerId, cooldownKey)) {
+            player.sendMessage("§cSpear Shower cooldown: " + plugin.getCooldowns().remaining(ownerId, cooldownKey) + "s");
+            return;
+        }
+        double radius = Math.max(1.0, plugin.getConfig().getDouble("spear.shower-radius", 10.0));
+        int count = Math.max(1, Math.min(64, plugin.getConfig().getInt("spear.shower-spear-count", 12)));
+        int duration = Math.max(1, Math.min(30, plugin.getConfig().getInt("spear.shower-duration-seconds", 3))) * 20;
+        Location center = player.getLocation().clone();
+        ShowerState state = new ShowerState(player, center, radius, duration, count);
+        showersByOwner.put(ownerId, state);
+        plugin.getCooldowns().set(ownerId, cooldownKey, Math.max(0, plugin.getConfig().getLong("spear.shower-cooldown-seconds", 30)));
+        playConfiguredSound(center, "spear.shower-start-sound", "ENTITY_BLAZE_SHOOT", .8f, 1.15f);
+        state.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tickShower(state), 1L, 1L);
+    }
 
-        boolean inMain = plugin.getWeapons().isSpear(player.getInventory().getItemInMainHand())
-                && player.getInventory().getItemInMainHand().isSimilar(usingItem);
-        boolean inOff = !inMain && plugin.getWeapons().isSpear(player.getInventory().getItemInOffHand())
-                && player.getInventory().getItemInOffHand().isSimilar(usingItem);
-        if (!inMain && !inOff) return;
+    private void tickShower(ShowerState state) {
+        Player owner = Bukkit.getPlayer(state.owner);
+        if (owner == null || !owner.isOnline() || owner.isDead() || owner.getWorld() != state.world
+                || showersByOwner.get(state.owner) != state) {
+            finishShower(state);
+            return;
+        }
+        state.tick++;
+        if (plugin.getConfig().getBoolean("spear.shower-boundary-enabled", true) && state.tick % 2 == 0)
+            renderFlameCircle(state);
+        updateShowerSlowness(state);
+        int launchInterval = Math.max(1, state.durationTicks / state.spearCount);
+        while (state.nextSpear < state.spearCount && state.tick >= state.nextSpear * launchInterval + 1) {
+            spawnFallingSpear(state);
+            state.nextSpear++;
+        }
+        advanceFallingSpears(state, owner);
+        if (state.tick >= state.durationTicks && state.falling.isEmpty()) finishShower(state);
+    }
 
-        ItemStack original = usingItem.clone();
-        Vector direction = player.getEyeLocation().getDirection().normalize();
-        Vector right = direction.clone().crossProduct(new Vector(0, 1, 0));
-        if (right.lengthSquared() < 0.0001) right = player.getLocation().getDirection().clone().crossProduct(new Vector(1, 0, 0));
-        right.normalize();
-        Location start = player.getEyeLocation().clone().add(right.multiply(.28)).add(direction.clone().multiply(.55)).subtract(0, .22, 0);
+    private void renderFlameCircle(ShowerState state) {
+        int points = Math.max(24, Math.min(144, plugin.getConfig().getInt("spear.shower-boundary-points", 72)));
+        for (int i = 0; i < points; i++) {
+            double angle = (Math.PI * 2.0 * i) / points;
+            double x = state.center.getX() + Math.cos(angle) * state.radius;
+            double z = state.center.getZ() + Math.sin(angle) * state.radius;
+            Location ground = safeGround(state.world, x, z, state.center.getBlockY());
+            if (ground == null) continue;
+            state.world.spawnParticle(Particle.FLAME, ground, 1, .025, .025, .025, .002);
+        }
+    }
 
-        ItemDisplay display = player.getWorld().spawn(start, ItemDisplay.class, entity -> {
-            entity.setItemStack(original.clone());
+    /** Finds a solid, non-liquid surface with two clear blocks above; never edits blocks. */
+    private Location safeGround(World world, double x, double z, int aroundY) {
+        int bx = (int)Math.floor(x), bz = (int)Math.floor(z);
+        if (!world.isChunkLoaded(bx >> 4, bz >> 4)) return null;
+        int top = Math.min(world.getMaxHeight() - 3, aroundY + 12);
+        int bottom = Math.max(world.getMinHeight(), aroundY - 20);
+        for (int y = top; y >= bottom; y--) {
+            Block ground = world.getBlockAt(bx, y, bz);
+            if (!ground.getType().isSolid() || ground.isLiquid()) continue;
+            Block feet = world.getBlockAt(bx, y + 1, bz);
+            Block head = world.getBlockAt(bx, y + 2, bz);
+            if (feet.isPassable() && head.isPassable() && !feet.isLiquid() && !head.isLiquid())
+                return new Location(world, x, y + 1.02, z);
+        }
+        return null;
+    }
+
+    private void spawnFallingSpear(ShowerState state) {
+        double angle = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
+        double distance = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * state.radius * .94;
+        double x = state.center.getX() + Math.cos(angle) * distance;
+        double z = state.center.getZ() + Math.sin(angle) * distance;
+        Location landing = safeGround(state.world, x, z, state.center.getBlockY());
+        if (landing == null) return;
+        double height = Math.max(4.0, Math.min(48.0, plugin.getConfig().getDouble("spear.shower-spawn-height", 14.0)));
+        Location spawn = landing.clone().add(0, height, 0);
+        ItemStack visualItem = plugin.getWeapons().createSpear();
+        ItemDisplay display = state.world.spawn(spawn, ItemDisplay.class, entity -> {
+            entity.setItemStack(visualItem);
             entity.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             entity.setBillboard(Display.Billboard.FIXED);
             entity.setGravity(false);
             entity.setInvulnerable(true);
             entity.setSilent(true);
-            entity.setPersistent(true);
+            entity.setPersistent(false);
             entity.setInterpolationDelay(0);
-            entity.setInterpolationDuration(2);
+            entity.setInterpolationDuration(1);
             entity.setTeleportDuration(1);
-            entity.getPersistentDataContainer().set(new NamespacedKey(plugin, THROW_OWNER_KEY),
-                    PersistentDataType.STRING, player.getUniqueId().toString());
         });
-
-        // Remove the one inventory copy only after the non-pickup display exists.
-        if (inMain) player.getInventory().setItemInMainHand(null);
-        else player.getInventory().setItemInOffHand(null);
-
-        ThrowState state = new ThrowState(player.getUniqueId(), display.getUniqueId(), original, start);
-        throwsByOwner.put(player.getUniqueId(), state);
-        updateThrowChunkTicket(state, start);
-        double maxDistance = Math.max(0, plugin.getConfig().getDouble("spear.throw-max-distance", 28.0));
-        double speed = Math.max(.1, plugin.getConfig().getDouble("spear.throw-speed", 1.2));
-        double hitRadius = Math.max(.1, plugin.getConfig().getDouble("spear.throw-hit-radius", 1.1));
-        double targetLine = Math.max(0, plugin.getConfig().getDouble("spear.throw-target-line", 10.0));
-        double damage = Math.max(0, plugin.getConfig().getDouble("spear.throw-damage", 9.0));
-        Set<UUID> struck = new HashSet<>();
-
-        state.task = new BukkitRunnable() {
-            private int releaseTicks = 0;
-            private double travelled = 0;
-            private double roll = 0;
-            private boolean returning = false;
-
-            @Override public void run() {
-                Player owner = Bukkit.getPlayer(state.owner);
-                Entity found = Bukkit.getEntity(state.displayEntity);
-                if (owner == null || !owner.isOnline() || owner.isDead()
-                        || !(found instanceof ItemDisplay spear) || !spear.isValid()
-                        || owner.getWorld() != spear.getWorld()) {
-                    recover(state, owner);
-                    cancel();
-                    return;
-                }
-
-                // Five-tick hand-to-flight release with eased movement, a small lift,
-                // scale-up and spin so the throw is clearly visible before full-speed flight.
-                if (releaseTicks < 5 && !returning) {
-                    releaseTicks++;
-                    double progress = releaseTicks / 5.0;
-                    double eased = progress * progress * (3.0 - 2.0 * progress);
-                    Location release = start.clone()
-                            .add(direction.clone().multiply(.78 * eased))
-                            .add(0, Math.sin(progress * Math.PI) * .14, 0);
-                    state.lastLocation = release.clone();
-                    spear.teleport(release);
-                    updateThrowChunkTicket(state, release);
-                    setSpearPose(spear, direction, roll, .55f + (float) eased * .45f);
-                    spear.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, release, 2,
-                            .035, .035, .035, .005);
-                    roll += .22;
-                    return;
-                }
-
-                if (!returning) {
-                    if (travelled >= maxDistance) {
-                        returning = true;
-                        return;
-                    }
-                    double step = Math.min(speed, maxDistance - travelled);
-                    Location next = spear.getLocation().clone().add(direction.clone().multiply(step));
-                    if (next.getBlock().getType().isSolid()) {
-                        impact(next, false);
-                        returning = true;
-                        return;
-                    }
-                    spear.teleport(next);
-                    updateThrowChunkTicket(state, next);
-                    travelled += step;
-                    state.lastLocation = next.clone();
-                    roll += .34;
-
-                    if (travelled <= targetLine) {
-                        for (Entity entity : next.getWorld().getNearbyEntities(next, hitRadius, hitRadius, hitRadius)) {
-                            if (!(entity instanceof LivingEntity living) || !plugin.getProtection().canTarget(owner, living)
-                                    || struck.contains(living.getUniqueId())) continue;
-                            struck.add(living.getUniqueId());
-                            living.damage(damage, owner);
-                            Location hit = living.getLocation().clone().add(0, Math.max(.5, living.getHeight() * .55), 0);
-                            impact(hit, true);
-                            returning = true;
-                            break;
-                        }
-                    }
-                    setSpearPose(spear, direction, roll, 1.0f);
-                } else {
-                    Vector toOwner = owner.getEyeLocation().toVector().subtract(spear.getLocation().toVector());
-                    if (toOwner.length() <= 1.15) {
-                        recover(state, owner);
-                        cancel();
-                        return;
-                    }
-                    Vector returnDirection = toOwner.clone().normalize();
-                    double returnStep = Math.min(speed * 1.45, toOwner.length());
-                    Location next = spear.getLocation().clone().add(returnDirection.multiply(returnStep));
-                    spear.teleport(next);
-                    updateThrowChunkTicket(state, next);
-                    state.lastLocation = next.clone();
-                    // Keep the point aimed along the curved return path while the roll eases down.
-                    roll += .24;
-                    setSpearPose(spear, toOwner.normalize(), roll, 1.0f);
-                    spear.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, next, 2, .035, .035, .035, .005);
-                }
-            }
-
-            private void impact(Location at, boolean targetHit) {
-                World world = at.getWorld();
-                if (world == null) return;
-                world.spawnParticle(Particle.FLASH, at, 1, 0, 0, 0, 0);
-                world.spawnParticle(Particle.CRIT, at, targetHit ? 18 : 8, .22, .3, .22, .18);
-                world.spawnParticle(Particle.ELECTRIC_SPARK, at, targetHit ? 14 : 6, .2, .25, .2, .08);
-                world.playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, .8f, targetHit ? 1.25f : .9f);
-            }
-        };
-        state.task.runTaskTimer(plugin, 1L, 1L);
-        player.getWorld().playSound(start, Sound.ENTITY_ARROW_SHOOT, .7f, 1.35f);
-        player.getWorld().spawnParticle(Particle.SWEEP_ATTACK, start, 1, 0, 0, 0, 0);
+        setFallingSpearPose(display, 0);
+        state.falling.add(new FallingSpear(display.getUniqueId(), spawn));
     }
 
-    /** Local model +Y is the spear point. Rotate it onto the current travel vector. */
-    private void setSpearPose(ItemDisplay display, Vector travel, double roll, float scale) {
-        Vector direction = travel.clone();
-        if (direction.lengthSquared() < 0.0001) return;
-        direction.normalize();
-        // The custom 3D model points along local +Y. First align that point with
-        // the flight vector, then apply roll around the spear's own long axis.
-        Quaternionf align = new Quaternionf().rotationTo(0, 1, 0,
-                (float) direction.getX(), (float) direction.getY(), (float) direction.getZ());
-        Quaternionf spin = new Quaternionf().fromAxisAngleRad(0, 1, 0, (float) roll);
-        align.mul(spin);
-        display.setInterpolationDelay(0);
-        display.setInterpolationDuration(2);
-        display.setTransformation(new Transformation(new Vector3f(0, 0, 0), align,
-                new Vector3f(scale, scale, scale), new Quaternionf()));
+    /** GOD SPEAR model local +Y points down for every falling spear. */
+    private void setFallingSpearPose(ItemDisplay display, double roll) {
+        Quaternionf down = new Quaternionf().rotationTo(0, 1, 0, 0, -1, 0);
+        Quaternionf spin = new Quaternionf().fromAxisAngleRad(0, 1, 0, (float)roll);
+        down.mul(spin);
+        display.setTransformation(new Transformation(new Vector3f(0, 0, 0), down,
+                new Vector3f(1.15f, 1.15f, 1.15f), new Quaternionf()));
     }
 
-    private void recover(ThrowState state, Player owner) {
-        Entity entity = Bukkit.getEntity(state.displayEntity);
-        if (entity != null) entity.remove();
-        throwsByOwner.remove(state.owner, state);
-        releaseThrowChunkTicket(state);
-        if (state.task != null) state.task.cancel();
-        if (owner != null && owner.isOnline()) {
-            Map<Integer, ItemStack> overflow = owner.getInventory().addItem(state.stack.clone());
-            for (ItemStack item : overflow.values()) owner.getWorld().dropItemNaturally(owner.getLocation(), item);
-        } else if (state.lastLocation.getWorld() != null) {
-            state.lastLocation.getWorld().dropItemNaturally(state.lastLocation, state.stack.clone());
+    private void advanceFallingSpears(ShowerState state, Player owner) {
+        double speed = Math.max(.1, Math.min(4.0, plugin.getConfig().getDouble("spear.shower-falling-speed", .9)));
+        double damage = Math.max(0, plugin.getConfig().getDouble("spear.shower-damage", 8.0));
+        for (Iterator<FallingSpear> iterator = state.falling.iterator(); iterator.hasNext();) {
+            FallingSpear spear = iterator.next();
+            Entity entity = Bukkit.getEntity(spear.displayId);
+            if (!(entity instanceof ItemDisplay display) || !display.isValid()) {
+                iterator.remove();
+                continue;
+            }
+            Location next = display.getLocation().clone().subtract(0, speed, 0);
+            Location sample = next.clone();
+            Block block = sample.getBlock();
+            if (block.getType().isSolid() || block.isLiquid()) {
+                impactShowerSpear(state, sample.add(0, .2, 0));
+                display.remove();
+                iterator.remove();
+                continue;
+            }
+
+            boolean impacted = false;
+            for (Entity candidate : state.world.getNearbyEntities(next, .8, .9, .8)) {
+                if (!(candidate instanceof LivingEntity target) || !target.isValid() || target.isDead()
+                        || !plugin.getProtection().canTarget(owner, target)) continue;
+                if (!state.damagedTargets.add(target.getUniqueId())) continue;
+                target.damage(damage, owner);
+                Location hit = target.getLocation().clone().add(0, Math.max(.5, target.getHeight() * .55), 0);
+                impactShowerSpear(state, hit);
+                impacted = true;
+                break;
+            }
+            if (impacted) {
+                display.remove();
+                iterator.remove();
+                continue;
+            }
+            display.teleport(next);
+            spear.location = next.clone();
+            setFallingSpearPose(display, state.tick * .16 + state.nextSpear * .37);
         }
     }
 
-    /** Keep the non-pickup display loaded while it owns the one removed inventory item. */
-    private void updateThrowChunkTicket(ThrowState state, Location location) {
-        World world = location.getWorld();
-        if (world == null) return;
-        int x = location.getBlockX() >> 4, z = location.getBlockZ() >> 4;
-        if (state.ticketHeld && state.ticketWorld == world && state.ticketX == x && state.ticketZ == z) return;
-        world.addPluginChunkTicket(x, z, plugin);
-        releaseThrowChunkTicket(state);
-        state.ticketWorld = world;
-        state.ticketX = x;
-        state.ticketZ = z;
-        state.ticketHeld = true;
+    private void impactShowerSpear(ShowerState state, Location at) {
+        if (at.getWorld() == null) return;
+        if (plugin.getConfig().getBoolean("spear.shower-impact-particles", true)) {
+            at.getWorld().spawnParticle(Particle.FLAME, at, 18, .25, .18, .25, .035);
+            at.getWorld().spawnParticle(Particle.LAVA, at, 3, .18, .12, .18, 0);
+            at.getWorld().spawnParticle(Particle.CRIT, at, 10, .2, .2, .2, .12);
+        }
+        playConfiguredSound(at, "spear.shower-impact-sound", "ENTITY_BLAZE_HURT", .7f, 1.4f);
     }
 
-    private void releaseThrowChunkTicket(ThrowState state) {
-        if (!state.ticketHeld || state.ticketWorld == null) return;
-        state.ticketWorld.removePluginChunkTicket(state.ticketX, state.ticketZ, plugin);
-        state.ticketHeld = false;
-        state.ticketWorld = null;
+    private void updateShowerSlowness(ShowerState state) {
+        int amplifier = Math.max(0, Math.min(10, plugin.getConfig().getInt("spear.shower-slowness-level", 2) - 1));
+        int duration = Math.max(1, plugin.getConfig().getInt("spear.shower-slowness-duration-seconds", 3)) * 20;
+        Set<UUID> insideNow = new HashSet<>();
+        double verticalRange = Math.max(2.0, plugin.getConfig().getDouble("spear.shower-slowness-vertical-range", 5.0));
+        for (Entity entity : state.world.getNearbyEntities(state.center, state.radius, verticalRange, state.radius)) {
+            if (!(entity instanceof LivingEntity living) || !living.isValid() || living.isDead()
+                    || !plugin.getProtection().canTarget(Bukkit.getPlayer(state.owner), living)) continue;
+            double dx = living.getLocation().getX() - state.center.getX();
+            double dz = living.getLocation().getZ() - state.center.getZ();
+            if (dx * dx + dz * dz > state.radius * state.radius) continue;
+            UUID targetId = living.getUniqueId();
+            insideNow.add(targetId);
+            OwnedSlowness owned = ownedSlowness.get(targetId);
+            PotionEffect current = living.getPotionEffect(PotionEffectType.SLOWNESS);
+            if (owned != null && owned.owner.equals(state.owner)) {
+                if (current != null && current.getAmplifier() == owned.amplifier
+                        && current.getDuration() <= owned.durationTicks + 1) {
+                    living.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, duration,
+                            amplifier, true, false, true), true);
+                    continue;
+                }
+                ownedSlowness.remove(targetId);
+                state.slowedTargets.remove(targetId);
+                continue;
+            }
+            // Never replace an existing Slowness effect (especially a stronger one).
+            if (current != null) continue;
+            PotionEffect effect = new PotionEffect(PotionEffectType.SLOWNESS, duration, amplifier, true, false, true);
+            if (living.addPotionEffect(effect, false)) {
+                ownedSlowness.put(targetId, new OwnedSlowness(state.owner, amplifier, duration));
+                state.slowedTargets.add(targetId);
+            }
+        }
+        for (UUID targetId : new HashSet<>(state.slowedTargets)) {
+            if (insideNow.contains(targetId)) continue;
+            removeOwnedSlowness(state, targetId);
+        }
     }
 
-    /** Recover a display left in a saved chunk by an unexpected server/plugin stop. */
-    public void recoverOrphanedThrowDisplay(ItemDisplay display) {
-        String raw = display.getPersistentDataContainer().get(new NamespacedKey(plugin, THROW_OWNER_KEY), PersistentDataType.STRING);
-        if (raw == null) return;
-        UUID ownerId;
-        try { ownerId = UUID.fromString(raw); } catch (IllegalArgumentException ex) { display.remove(); return; }
-        if (throwsByOwner.containsKey(ownerId)) return;
-        ItemStack original = display.getItemStack();
-        Location location = display.getLocation().clone();
-        display.remove();
-        Player owner = Bukkit.getPlayer(ownerId);
-        if (owner != null && owner.isOnline()) {
-            Map<Integer, ItemStack> overflow = owner.getInventory().addItem(original.clone());
-            for (ItemStack item : overflow.values()) owner.getWorld().dropItemNaturally(owner.getLocation(), item);
-        } else if (location.getWorld() != null) location.getWorld().dropItemNaturally(location, original.clone());
+    private void removeOwnedSlowness(ShowerState state, UUID targetId) {
+        OwnedSlowness owned = ownedSlowness.get(targetId);
+        if (owned == null || !owned.owner.equals(state.owner)) return;
+        Entity entity = Bukkit.getEntity(targetId);
+        if (entity instanceof LivingEntity living) {
+            PotionEffect current = living.getPotionEffect(PotionEffectType.SLOWNESS);
+            if (current != null && current.getAmplifier() == owned.amplifier
+                    && current.getDuration() <= owned.durationTicks + 1)
+                living.removePotionEffect(PotionEffectType.SLOWNESS);
+        }
+        ownedSlowness.remove(targetId);
+        state.slowedTargets.remove(targetId);
     }
 
-    public void recoverLoadedThrowDisplays() {
-        for (World world : Bukkit.getWorlds()) for (org.bukkit.Chunk chunk : world.getLoadedChunks())
-            for (Entity entity : chunk.getEntities()) if (entity instanceof ItemDisplay display)
-                recoverOrphanedThrowDisplay(display);
+    private void finishShower(ShowerState state) {
+        if (state.task != null) state.task.cancel();
+        for (FallingSpear spear : state.falling) {
+            Entity entity = Bukkit.getEntity(spear.displayId);
+            if (entity != null) entity.remove();
+        }
+        state.falling.clear();
+        for (UUID targetId : new HashSet<>(state.slowedTargets)) removeOwnedSlowness(state, targetId);
+        showersByOwner.remove(state.owner, state);
+    }
+
+    private void playConfiguredSound(Location at, String path, String fallback, float volume, float pitch) {
+        try {
+            Sound sound = Sound.valueOf(plugin.getConfig().getString(path, fallback).toUpperCase(Locale.ROOT));
+            at.getWorld().playSound(at, sound,
+                    (float)plugin.getConfig().getDouble(path + "-volume", volume),
+                    (float)plugin.getConfig().getDouble(path + "-pitch", pitch));
+        } catch (IllegalArgumentException ignored) { }
     }
 
     public void shadow(Player player) {
