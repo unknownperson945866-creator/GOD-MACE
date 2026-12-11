@@ -207,7 +207,7 @@ public final class SpearAbilities {
                     state.lastLocation = next.clone();
                     // Keep the point aimed along the curved return path while the roll eases down.
                     roll += .24;
-                    setSpearPose(spear, toOwner.normalize(), roll, 1.0);
+                    setSpearPose(spear, toOwner.normalize(), roll, 1.0f);
                     spear.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, next, 2, .035, .035, .035, .005);
                 }
             }
