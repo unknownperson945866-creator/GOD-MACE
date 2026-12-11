@@ -34,6 +34,8 @@ public final class MaceAbilities {
     private final Set<UUID> groundBreakerLock = new HashSet<>();
     private final Set<UUID> internalDamage = new HashSet<>();
     private final Map<UUID, List<UUID>> guards = new HashMap<>();
+    private final Map<UUID, BukkitTask> guardTasks = new HashMap<>();
+    private final Map<UUID, BukkitTask> guardExpiryTasks = new HashMap<>();
     private final Map<UUID, Map<PotionEffectType, Integer>> grantedAmplifiers = new HashMap<>();
     private final Map<UUID, Map<PotionEffectType, Long>> effectExpiries = new HashMap<>();
 
@@ -237,10 +239,12 @@ public final class MaceAbilities {
             LinkedHashMap<UUID, Long> hits = hitWindows.computeIfAbsent(id, key -> new LinkedHashMap<>());
             hits.entrySet().removeIf(entry -> now - entry.getValue() > plugin.getConfig().getLong("mace.ground-breaker-hit-window-ticks", 60) * 50L);
             hits.put(victim.getUniqueId(), now);
-            if (hits.size() >= plugin.getConfig().getInt("mace.ground-breaker-distinct-players", 3) && groundBreakerLock.add(id)) {
+            int requiredTargets = Math.max(1, plugin.getConfig().getInt("mace.ground-breaker-distinct-players", 3));
+            if (hits.size() >= requiredTargets && groundBreakerLock.add(id)) {
                 hits.clear();
                 if (plugin.maceEnabled("ground-breaker")) groundBreaker(player);
-                plugin.getServer().getScheduler().runTaskLater(plugin, () -> groundBreakerLock.remove(id), 3L);
+                long lockTicks = Math.max(1L, plugin.getConfig().getLong("mace.ground-breaker-hit-window-ticks", 60) + 1L);
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> groundBreakerLock.remove(id), lockTicks);
             }
         }
     }
@@ -305,7 +309,8 @@ public final class MaceAbilities {
      */
     public boolean applyAbilityDamage(Player owner, LivingEntity target, double amount) {
         if (owner == null || target == null || !owner.isOnline() || !target.isValid() || target.isDead()
-                || target.isInvulnerable() || !plugin.getProtection().canTarget(owner, target)) return false;
+                || target.isInvulnerable() || !plugin.getProtection().canTarget(owner, target)
+                || shieldBlocks(owner, target)) return false;
         UUID ownerId = owner.getUniqueId();
         boolean alreadyInternal = internalDamage.contains(ownerId);
         internalDamage.add(ownerId);
@@ -323,6 +328,16 @@ public final class MaceAbilities {
         } finally {
             if (!alreadyInternal) internalDamage.remove(ownerId);
         }
+    }
+
+    /** Preserve the vanilla shield-facing arc while the MAGIC source bypasses armour. */
+    private boolean shieldBlocks(Player owner, LivingEntity target) {
+        if (!(target instanceof Player victim) || !victim.isBlocking()) return false;
+        Vector facing = victim.getLocation().getDirection().setY(0);
+        Vector towardAttacker = owner.getLocation().toVector()
+                .subtract(victim.getLocation().toVector()).setY(0);
+        if (facing.lengthSquared() < 1.0E-8 || towardAttacker.lengthSquared() < 1.0E-8) return true;
+        return facing.normalize().dot(towardAttacker.normalize()) >= 0.5;
     }
 
     private void abilityDamage(Player owner, LivingEntity target, double amount) {
@@ -354,12 +369,22 @@ public final class MaceAbilities {
                 guard.setTarget(enemy); spawned.add(guard.getUniqueId());
             }
         }
-        guards.put(player.getUniqueId(), spawned);
-        long duration = plugin.getConfig().getLong("mace.beyond-duration-seconds", 60) * 20;
-        new BukkitRunnable() { public void run() { removeGuards(player.getUniqueId()); } }.runTaskLater(plugin, duration);
-        new BukkitRunnable() { public void run() {
-            if (!player.isOnline() || guards.get(player.getUniqueId()) == null) { cancel(); return; }
-            for (UUID uid : new ArrayList<>(guards.get(player.getUniqueId()))) {
+        UUID ownerId = player.getUniqueId();
+        guards.put(ownerId, spawned);
+        long duration = Math.max(1L, plugin.getConfig().getLong("mace.beyond-duration-seconds", 60)) * 20L;
+        BukkitTask oldExpiry = guardExpiryTasks.remove(ownerId);
+        if (oldExpiry != null) oldExpiry.cancel();
+        BukkitTask oldTracker = guardTasks.remove(ownerId);
+        if (oldTracker != null) oldTracker.cancel();
+        guardExpiryTasks.put(ownerId, plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> removeGuards(ownerId), duration));
+        guardTasks.put(ownerId, plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            if (!player.isOnline() || !guards.containsKey(ownerId)) {
+                BukkitTask tracker = guardTasks.remove(ownerId);
+                if (tracker != null) tracker.cancel();
+                return;
+            }
+            for (UUID uid : new ArrayList<>(guards.get(ownerId))) {
                 Entity entity = Bukkit.getEntity(uid);
                 if (!(entity instanceof IronGolem guard) || !guard.isValid()) continue;
                 LivingEntity target = guard.getTarget();
@@ -369,10 +394,14 @@ public final class MaceAbilities {
                     guard.setTarget(next);
                 }
             }
-        } }.runTaskTimer(plugin, 20L, 20L);
+        }, 20L, 20L));
     }
 
     private void removeGuards(UUID owner) {
+        BukkitTask tracker = guardTasks.remove(owner);
+        if (tracker != null && !tracker.isCancelled()) tracker.cancel();
+        BukkitTask expiry = guardExpiryTasks.remove(owner);
+        if (expiry != null && !expiry.isCancelled()) expiry.cancel();
         List<UUID> list = guards.remove(owner);
         if (list != null) for (UUID uid : list) { Entity entity = Bukkit.getEntity(uid); if (entity != null) entity.remove(); }
     }
@@ -415,6 +444,8 @@ public final class MaceAbilities {
         for (UUID owner : new HashSet<>(guards.keySet())) removeGuards(owner);
         for (Player player : Bukkit.getOnlinePlayers()) cleanupOwner(player.getUniqueId());
         for (UUID id : new HashSet<>(angelTasks.keySet())) stopAngelAura(id);
-        hitWindows.clear(); chains.clear(); lastHit.clear(); groundBreakerLock.clear(); internalDamage.clear(); thunderTriggerLock.clear(); grantedAmplifiers.clear(); effectExpiries.clear(); angelKillProgress.clear(); angelActive.clear(); lowHealthTriggered.clear();
+        guardTasks.values().forEach(BukkitTask::cancel); guardTasks.clear();
+        guardExpiryTasks.values().forEach(BukkitTask::cancel); guardExpiryTasks.clear();
+        hitWindows.clear(); chains.clear(); lastHit.clear(); groundBreakerLock.clear(); internalDamage.clear(); thunderTriggerLock.clear(); grantedAmplifiers.clear(); effectExpiries.clear(); angelGrantedAmplifiers.clear(); angelEffectExpiries.clear(); angelDebugTimes.clear(); angelKillProgress.clear(); angelActive.clear(); lowHealthTriggered.clear();
     }
 }

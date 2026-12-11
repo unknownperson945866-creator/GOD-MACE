@@ -29,6 +29,7 @@ public final class SpearAbilities {
     private final Map<UUID, BukkitTask> shadowTasks = new HashMap<>();
     private final Map<UUID, ShowerState> showersByOwner = new HashMap<>();
     private final Map<UUID, OwnedSlowness> ownedSlowness = new HashMap<>();
+    private final Map<UUID, Map<UUID, ShadowEffectState>> shadowEffectsByOwner = new HashMap<>();
 
     private static final class OwnedSlowness {
         final UUID owner;
@@ -86,6 +87,11 @@ public final class SpearAbilities {
     private static final class ShadowCell {
         final BlockData original; int leases; boolean restoreAllowed=true;
         ShadowCell(BlockData original) { this.original=original; this.leases=1; }
+    }
+    private static final class ShadowEffectState {
+        final Map<PotionEffectType, PotionEffect> previous = new HashMap<>();
+        final Map<PotionEffectType, Long> expiries = new HashMap<>();
+        final Map<PotionEffectType, Integer> amplifiers = new HashMap<>();
     }
 
     public SpearAbilities(GodSpearMacePlugin plugin) { this.plugin=plugin; load(); }
@@ -620,8 +626,8 @@ public final class SpearAbilities {
         double radius = plugin.getConfig().getDouble("spear.shadow-radius", 12);
         int durationTicks = plugin.getConfig().getInt("spear.shadow-duration-seconds", 19)*20;
         for (LivingEntity entity : plugin.getProtection().nearby(player, radius)) {
-            entity.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, durationTicks, 0, true, false, true));
-            entity.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, durationTicks, 0, true, false, true));
+            applyShadowEffect(player.getUniqueId(), entity, PotionEffectType.BLINDNESS, durationTicks);
+            applyShadowEffect(player.getUniqueId(), entity, PotionEffectType.NAUSEA, durationTicks);
         }
         Set<Location> leased = new HashSet<>();
         Location center = player.getLocation();
@@ -678,7 +684,65 @@ public final class SpearAbilities {
         player.getWorld().spawnParticle(Particle.SCULK_SOUL, player.getLocation(), 100, radius/2, 1, radius/2, .02);
     }
 
+    private void applyShadowEffect(UUID owner, LivingEntity target, PotionEffectType type, int durationTicks) {
+        PotionEffect previous = target.getPotionEffect(type);
+        if (previous != null) return; // Never overwrite an effect supplied by another source.
+        PotionEffect applied = new PotionEffect(type, durationTicks, 0, true, false, true);
+        if (!target.addPotionEffect(applied, true)) return;
+        ShadowEffectState state = shadowEffectsByOwner
+                .computeIfAbsent(owner, key -> new HashMap<>())
+                .computeIfAbsent(target.getUniqueId(), key -> new ShadowEffectState());
+        state.previous.put(type, null);
+        state.amplifiers.put(type, 0);
+        state.expiries.put(type, System.currentTimeMillis() + durationTicks * 50L);
+    }
+
+    private void restoreShadowEffects(UUID owner) {
+        Map<UUID, ShadowEffectState> effects = shadowEffectsByOwner.remove(owner);
+        if (effects == null) return;
+        long now = System.currentTimeMillis();
+        for (var targetEntry : effects.entrySet()) {
+            Entity entity = Bukkit.getEntity(targetEntry.getKey());
+            if (!(entity instanceof LivingEntity living)) continue;
+            ShadowEffectState state = targetEntry.getValue();
+            for (var effectEntry : state.amplifiers.entrySet()) {
+                PotionEffectType type = effectEntry.getKey();
+                PotionEffect current = living.getPotionEffect(type);
+                long expected = Math.max(0L, (state.expiries.getOrDefault(type, 0L) - now) / 50L);
+                if (current == null || current.getAmplifier() != effectEntry.getValue()
+                        || current.getDuration() > expected + 2L) continue;
+                living.removePotionEffect(type);
+                PotionEffect previous = state.previous.get(type);
+                if (previous != null) {
+                    long elapsed = Math.max(0L, (now - (state.expiries.get(type) - state.expiries.get(type) % 1)) / 50L);
+                    int remaining = (int)Math.max(0L, previous.getDuration() - elapsed);
+                    if (remaining > 0) living.addPotionEffect(new PotionEffect(type, remaining,
+                            previous.getAmplifier(), previous.isAmbient(), previous.hasParticles(), previous.hasIcon()), true);
+                }
+            }
+        }
+    }
+
+    private void releaseTargetShadowEffects(UUID targetId) {
+        for (UUID owner : new HashSet<>(shadowEffectsByOwner.keySet())) {
+            Map<UUID, ShadowEffectState> effects = shadowEffectsByOwner.get(owner);
+            if (effects == null) continue;
+            ShadowEffectState removed = effects.remove(targetId);
+            if (removed == null) continue;
+            Entity entity = Bukkit.getEntity(targetId);
+            if (!(entity instanceof LivingEntity living)) continue;
+            for (var entry : removed.amplifiers.entrySet()) {
+                PotionEffect current = living.getPotionEffect(entry.getKey());
+                long expected = Math.max(0L, (removed.expiries.getOrDefault(entry.getKey(), 0L) - System.currentTimeMillis()) / 50L);
+                if (current != null && current.getAmplifier() == entry.getValue()
+                        && current.getDuration() <= expected + 2L) living.removePotionEffect(entry.getKey());
+            }
+            if (effects.isEmpty()) shadowEffectsByOwner.remove(owner);
+        }
+    }
+
     private void releaseShadow(UUID owner) {
+        restoreShadowEffects(owner);
         BukkitTask task = shadowTasks.remove(owner);
         if (task != null && !task.isCancelled()) task.cancel();
         Set<Location> leased = shadowByOwner.remove(owner);
@@ -740,6 +804,7 @@ public final class SpearAbilities {
             }
             finishShower(shower);
         }
+        releaseTargetShadowEffects(id);
         OwnedSlowness targetEffect = ownedSlowness.get(id);
         if (targetEffect != null) {
             ShowerState source = showersByOwner.get(targetEffect.owner);
@@ -779,6 +844,8 @@ public final class SpearAbilities {
         shadowChunkLeases.clear();
         shadowCells.clear();
         shadowByOwner.clear();
+        for (UUID owner : new HashSet<>(shadowEffectsByOwner.keySet())) restoreShadowEffects(owner);
+        shadowEffectsByOwner.clear();
         shadowTasks.values().forEach(BukkitTask::cancel);
         shadowTasks.clear();
     }
