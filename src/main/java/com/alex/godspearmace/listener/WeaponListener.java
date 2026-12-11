@@ -118,24 +118,11 @@ public final class WeaponListener implements Listener {
         if(plugin.getConfig().getBoolean("resource-pack.send-on-join",true))plugin.getPackServer().send(event.getPlayer());
     }
 
-    @EventHandler public void inventoryClick(InventoryClickEvent event) {
-        if (event.getWhoClicked() instanceof Player player) {
-            plugin.getServer().getScheduler().runTaskLater(plugin,
-                    () -> plugin.getWeapons().migratePlayerInventory(player), 1L);
-        }
-    }
-
     @EventHandler public void heldSlot(PlayerItemHeldEvent event) {
         plugin.getServer().getScheduler().runTaskLater(plugin,
                 () -> plugin.getWeapons().migratePlayerInventory(event.getPlayer()), 1L);
     }
 
-    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
-    public void pickupWeapon(EntityPickupItemEvent event) {
-        if (!(event.getEntity() instanceof Player)) return;
-        ItemStack stack = event.getItem().getItemStack();
-        if (plugin.getWeapons().ensureWindBurst(stack)) event.getItem().setItemStack(stack);
-    }
     @EventHandler public void quit(PlayerQuitEvent event) {
         UUID id=event.getPlayer().getUniqueId(); plugin.getAuraManager().stop(id); plugin.getMaceAbilities().cleanupOwner(id); plugin.getSpearAbilities().clearPlayer(id); plugin.getCooldowns().clear(id); spearSwing.remove(id);
     }
@@ -184,6 +171,8 @@ public final class WeaponListener implements Listener {
             String id=plugin.getWeapons().identity(current);
             if(alreadyHas(player,id,null,-1)){event.setCancelled(true);return;}
         }
+        plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> plugin.getWeapons().migratePlayerInventory(player), 1L);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void inventoryDrag(InventoryDragEvent event) {
@@ -197,9 +186,14 @@ public final class WeaponListener implements Listener {
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void pickup(EntityPickupItemEvent event) {
-        if(!(event.getEntity() instanceof Player player)) { if(plugin.getWeapons().isGodWeapon(event.getItem().getItemStack())) event.setCancelled(true); return; }
-        String id=plugin.getWeapons().identity(event.getItem().getItemStack());
+        ItemStack picked = event.getItem().getItemStack();
+        plugin.getWeapons().ensureWindBurst(picked);
+        event.getItem().setItemStack(picked);
+        if(!(event.getEntity() instanceof Player player)) { if(plugin.getWeapons().isGodWeapon(picked)) event.setCancelled(true); return; }
+        String id=plugin.getWeapons().identity(picked);
         if(id!=null && alreadyHas(player,id,null,-1)) event.setCancelled(true);
+        if (!event.isCancelled()) plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> plugin.getWeapons().migratePlayerInventory(player), 1L);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void pickEntity(PlayerPickEntityEvent event) {
