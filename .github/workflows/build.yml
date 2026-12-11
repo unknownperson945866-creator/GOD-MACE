@@ -118,6 +118,18 @@ jobs:
           assert "rayTraceBlocks" in spear_ability and "targetDistance <= blockDistance" in spear_ability
           assert "BoundingBox broadPhase = new BoundingBox(" in spear_ability
           assert "target.getBoundingBox().clone()" in spear_ability
+          assert "SpearCollision.segmentAabbEntryDistance" in spear_ability
+          assert "ItemFlag.HIDE_ENCHANTS" in weapon_source
+          assert "setEnchantmentGlintOverride(false)" in weapon_source
+          assert "meta.getEnchantLevel(Enchantment.WIND_BURST) != 2" in weapon_source
+          assert "ANGEL AURA ACTIVATED — " in mace_ability
+          assert 'tryActivateAngelAura(player, "LOW HEALTH")' in mace_ability
+          assert 'tryActivateAngelAura(player, "5 KILLS")' in mace_ability
+          assert "DamageSource.builder(DamageType.MAGIC)" in mace_ability and "target.damage(amount, source)" in mace_ability
+          assert "releaseIfNotHeld(Player player)" in mace_ability and "releaseIfNotHeld(Player player)" in spear_ability
+          assert "PlayerDropItemEvent" in listener and "InventoryOpenEvent" in listener
+          assert "player.getEnderChest()" in listener and "hopperMove" in listener
+          assert "if(mace&&spear)p.getWorld().spawnParticle(Particle.FLAME" in Path("src/main/java/com/alex/godspearmace/particle/AuraManager.java").read_text()
           assert "victim.setHealth" not in mace_ability
           assert "maxTrackStep" not in spear_ability
           assert "spawnMainSpear(state)" in spear_ability and "beginMainSpearReturn(state)" in spear_ability

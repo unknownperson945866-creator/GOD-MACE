@@ -499,34 +499,7 @@ public final class SpearAbilities {
      * Returns distance from segment start to first intersection, or infinity on a miss.
      */
     private double segmentHitDistance(BoundingBox box, Vector start, Vector end) {
-        if (box == null) return Double.POSITIVE_INFINITY;
-        Vector delta = end.clone().subtract(start);
-        double length = delta.length();
-        if (length <= 1.0E-7) return box.contains(start) ? 0.0 : Double.POSITIVE_INFINITY;
-        double tMin = 0.0;
-        double tMax = 1.0;
-        double[] origin = {start.getX(), start.getY(), start.getZ()};
-        double[] direction = {delta.getX(), delta.getY(), delta.getZ()};
-        double[] minimum = {box.getMinX(), box.getMinY(), box.getMinZ()};
-        double[] maximum = {box.getMaxX(), box.getMaxY(), box.getMaxZ()};
-        for (int axis = 0; axis < 3; axis++) {
-            if (Math.abs(direction[axis]) < 1.0E-9) {
-                if (origin[axis] < minimum[axis] || origin[axis] > maximum[axis])
-                    return Double.POSITIVE_INFINITY;
-                continue;
-            }
-            double near = (minimum[axis] - origin[axis]) / direction[axis];
-            double far = (maximum[axis] - origin[axis]) / direction[axis];
-            if (near > far) {
-                double swap = near;
-                near = far;
-                far = swap;
-            }
-            tMin = Math.max(tMin, near);
-            tMax = Math.min(tMax, far);
-            if (tMin > tMax) return Double.POSITIVE_INFINITY;
-        }
-        return tMin <= 1.0 ? tMin * length : Double.POSITIVE_INFINITY;
+        return SpearCollision.segmentAabbEntryDistance(box, start, end);
     }
 
     private void impactShowerSpear(ShowerState state, Location at) {
